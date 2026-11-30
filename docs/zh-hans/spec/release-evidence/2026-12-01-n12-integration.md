@@ -1,0 +1,26 @@
+# Neton 1.2.0 组合验证与剩余门槛
+
+本轮源码：框架 `ae1d5afb5f3f1006612a62398244ff2ea978293f`，macOS ARM64 原生 debug，使用已发布的协议依赖（`netonstream.local=false`），未发版。此页记录同一提交的本机组合回归，不替代 §13 发布验收。
+
+| 项目 | 已有证据与当前边界 |
+|---|---|
+| N12-01 | 记录源码、运行平台和依赖来源；本轮未重跑最低工具链及签名候选的全平台矩阵。 |
+| N12-02 | 应用 Manifest 与已编译路由投影已有实现（`37dcce7`）；本轮未重跑 Linux Native KSP 的生产增量矩阵。 |
+| N12-03 | 已有生产 OpenAPI bundle、链接产物绑定与签名候选入口（`cb60060`、`0d72997`）；本轮未消费签名候选重验 OA-01～28。 |
+| N12-04 | 本机 Core/HTTP/WebSocket 回归；真实管理员/会员与 Windows、Linux 的 WS-AUTH 门槛要以目标 runner 的报告为准。 |
+| N12-05 | 有界路由诊断与受信 HTTP 跨服务关联：两个真实监听器、并发跨 dispatcher、入站/出站尝试/下游父子 ID、拒绝畸形或重复传播头。未验自动重试/后台投递追踪、全链路导出器及发布级开销。 |
+| N12-06 | 实际 TLS 节点摘除：新请求不再到已摘除节点，已入场请求可排空；刷新仍由请求触发或生命周期显式调用。 |
+| N12-07 / N12-10 | 现有真实 HTTP/PostgreSQL/MinIO 故障回归；逐项状态见 [DC-01～54 台账](2026-12-01-n12-durable-matrix.md)。未完整验收：6 项本机通过、26 项部分覆盖、22 项待验。 |
+| N12-08 | 未取得发布级隔离负载证据。普通 HTTP、WebSocket 和多服务混合负载须按预先固定的硬件、负载和阈值比较，不能用 debug 测试代替。 |
+| N12-09 | ACL 隔离的 Consul 与两个真实 Neton 进程，验证注册、续租断网、TTL 过期、恢复、滚动摘除；未视为多 agent 或跨平台结论。 |
+| N12-11 | 真实 HTTP/PostgreSQL 单流 CQRS 投影通过：重复、乱序、重建代次与原子切换；不宣称通用事件溯源。 |
+| N12-12 | 已有隔离 PostgreSQL/Consul/MinIO 与进程故障夹具；未完成签名候选跨平台统一门槛。 |
+| N12-13 | [外部网关比较](2026-12-01-n12-gateway.md) 是调研与烟测，不等于发布自研网关。 |
+| N12-14 | 同一构建重跑两个 Neton 进程的 CFG-01～05，覆盖旧请求、原定重试、迟到响应与滚动重启。 |
+
+| 可执行文件 | SHA-256 |
+|---|---|
+| `durable-dc03.kexe` | `dc73498c83489281c4114d9c55ce80e330ea5ddafdce6975768576293f1f0fb2` |
+| `external-config-contract.kexe` | `bddb757ad6e518387ea781a7135d94e49a8f2311c4fda6c8d7f41e626664df3e` |
+
+Core 97、HTTP 328、WebSocket 64，本机均通过；Core/HTTP ABI 对照通过，不用 ABI 检查替代 Windows 或 Linux 运行验证。对应的 [Backend CI](https://github.com/netonframework/neton/actions/runs/46521709564) 与 [外部配置工作流](https://github.com/netonframework/neton/actions/runs/46521709691) 已触发，未据此宣称全平台通过。
