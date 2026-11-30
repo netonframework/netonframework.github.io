@@ -28,11 +28,11 @@
 | DC-22 | 待验 | 取消与最后一步成功并发；迟到副作用可追踪。 |
 | DC-23 | 部分 | 已验 RESULT 回执丢失与重投；缺通用无确认循环约束。 |
 | DC-24 | 本机通过 | PostgreSQL 独立见证业务 SQL 已执行但未提交；在独立 `FAILED` 事务提交前强杀，重启后过期领取重新判定，固定结果与账目均正确。 |
-| DC-25 | 部分 | 现有 Inbox 防重复，但不同 `messageId` 同一 invocation 目前冲突；缺同业务键恢复和 Saga `startKey`。 |
+| DC-25 | 部分 | Saga `startKey` 已验同键并发只创建一条，换输入或流程版本拒绝；Inbox 不同 `messageId` 同一 invocation 的绑定仍待验。 |
 | DC-26 | 部分 | 已验迟到回执被 fencing 拒绝；缺结果先于 ACK 及锁内跨期限组合。 |
 | DC-27 | 待验 | schema/旧表迁移中断、回滚与旧 worker 复活。 |
 | DC-28 | 待验 | 清理与活动流程、载荷引用竞争。 |
-| DC-29 | 部分 | 可按原消息查 Inbox 回执；缺提交与 Saga 启动按原键查询、读取失败与不存在区分。 |
+| DC-29 | 部分 | Saga 已验按原 `startKey` 找回同一引用、调用方隔离、存储错误不能伪装未找到；通用 Outbox 提交按原键查询及迁移后权威路由仍待验。 |
 | DC-30 | 部分 | 消费者独立防重已验；缺扇出结果的状态机和 `NONE` 策略。 |
 | DC-31 | 部分 | 定时器取消/恢复与三服务 checkout 取消已验原命令查证、撤权/异参拒绝和固定审计；尚未接入通用 Saga 取消/恢复入口。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
@@ -78,3 +78,5 @@ DC-33/DC-38 增量（框架 `a29f31e`）：macOS ARM64 上用 `tools/ci/durable_
 增量 `a35b9b2`（`tools/ci/saga_cancel_drain.py`）与 `d3b7080`（`tools/ci/durable_rejection.py`）在 macOS ARM64 debug 使用真实 Neton HTTP、隔离 PostgreSQL 实跑。后一二进制 SHA-256 为 `47f53ad97daafe2981ad7f547a3a5da341bcce4d9a8c5ad0e6b4b85b3075840c`，复跑了 DC-01/DC-03、DC-14、回执边界、控制与迁移专题及 Saga 新场景；前一构建复跑八个旧 Saga 专项通过。取消与迟到证据只验收固定 checkout，不证明通用流程、付款成功后的退款或完整跨库迁移。签名候选的 Durable/Saga 纳入、跨平台实跑与发布级性能未验收。
 
 增量复核：`a35b9b2` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/46531404223/job/142245975825) 实际输出取消/定时器、截止后 RESULT 和排空迁移通过；`d3b7080` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/46531893458/job/142247695037) 在编译前连续三次遇到 Maven Central 429，未执行 DC-24。旧 run 仍进行中，GitHub 拒绝单 job 重跑；当前令牌的手动 dispatch 请求返回 403。没有放宽依赖或测试门槛。`d3b7080` 同一本机二进制另复跑 MinIO、CQRS 和八个旧 Saga 专项通过。
+
+增量 `4817f8f`：`tools/ci/saga_start_keys.py` 在 macOS ARM64 debug、真实 Neton HTTP 和隔离 PostgreSQL 上通过。启动键、初始状态、首条 Outbox 同事务，提交前强杀三者均无记录；同键并发与提交后丢回执均找回原引用，异输入、异流程版本拒绝。不同调用方使用同键不会访问原 Saga；实际存储错误不返回 `NOT_FOUND`。同一构建（SHA-256 `9a529f03e4582cba455b5745ee0a296a4c54748088726324ceed0c9c5e09e3e2`）复跑 DC-24、Saga 取消/排空和八个旧 Saga 专项全通过。已接入 Linux Durable job；本条不声明签名候选或跨平台实测。
