@@ -70,3 +70,5 @@ DC-33/DC-38 增量（框架 `a29f31e`）：macOS ARM64 上用 `tools/ci/durable_
 后续增量（框架 `fe5fae6`、`ddb7d60`）：`tools/ci/durable_control.py` 与 `tools/ci/durable_migration_batch.py` 在 macOS ARM64 debug、真实 Neton HTTP 和隔离 PostgreSQL 上通过；最终夹具 SHA-256 为 `505c02ed49a1ac9c1074844cef52c2e7c3c6d65e60aff56c9c2a80fc8084ad26`。同一夹具复跑 DC-01/DC-03、DC-14、回执边界、MinIO 载荷、迁移、CQRS 和八个 Saga 场景均通过。定时器测试用数据库锁控制触发、管理命令和竞争者，验证提交前没有部分业务效果，提交未知时按原身份查证。接管测试用数据库时钟让旧控制者在已持有共享 gate 时自然过期，没有用客户端时钟推断所有权。场景已接入 Linux Durable job；同一签名候选和发布级性能仍未验收。
 
 基线 `ae1d5af` 的 [Linux Durable job](https://github.com/netonframework/neton/actions/runs/46521709564/job/142211930583) 已检查实跑日志，DC-14、DC-50、Saga 排空迁移和 CQRS 均通过；[外部配置工作流](https://github.com/netonframework/neton/actions/runs/46521709691) 完整通过，含 Linux CFG-01～05、真实 Consul 注册/续租/摘除。旧基线的单 job 通过不是新提交的验收，也不是 Backend CI 汇总通过。
+
+`ddb7d60` 的 Linux [Core](https://github.com/netonframework/neton/actions/runs/46523819576/job/142219392447) 和 [Durable](https://github.com/netonframework/neton/actions/runs/46523819576/job/142219392231) 都在 Gradle 依赖解析阶段停下，测试未执行。前者日志明确为 Maven Central 429；后者只报一组锁定依赖无法解析，未据此推断是 429。`49405ad` 给 Core 复用现有限次、仅任务启动前且明确 429 的重试；没有改变依赖或测试。Durable 继续按原判定门槛重跑。
