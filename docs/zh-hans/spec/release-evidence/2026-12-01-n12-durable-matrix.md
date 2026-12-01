@@ -28,16 +28,16 @@
 | DC-22 | 待验 | 取消与最后一步成功并发；迟到副作用可追踪。 |
 | DC-23 | 部分 | 已验 RESULT 回执丢失与重投；缺通用无确认循环约束。 |
 | DC-24 | 本机通过 | PostgreSQL 独立见证业务 SQL 已执行但未提交；在独立 `FAILED` 事务提交前强杀，重启后过期领取重新判定，固定结果与账目均正确。 |
-| DC-25 | 部分 | Saga `startKey` 已验同键并发只创建一条，换输入或流程版本拒绝；Inbox 不同 `messageId` 同一 invocation 的绑定仍待验。 |
+| DC-25 | 本机通过 | Saga `startKey` 同键并发仅创建一条；同步 Inbox 两实例并发接收相同 invocation、不同 `messageId`，业务只生效一次，重启后按各自消息找回回执。异步 Inbox 在 worker 提交前接收新 `messageId` 仍为 `RECEIVED`，强杀重启共享唯一成功结果，明确失败也共享终态。两种 Inbox 均拒绝异输入。 |
 | DC-26 | 部分 | 已验迟到回执被 fencing 拒绝；缺结果先于 ACK 及锁内跨期限组合。 |
 | DC-27 | 待验 | schema/旧表迁移中断、回滚与旧 worker 复活。 |
 | DC-28 | 待验 | 清理与活动流程、载荷引用竞争。 |
-| DC-29 | 部分 | Saga 已验按原 `startKey` 找回同一引用、调用方隔离、存储错误不能伪装未找到；通用 Outbox 提交按原键查询及迁移后权威路由仍待验。 |
+| DC-29 | 部分 | Saga 与有界单目标 Outbox 已验丢响应后按原键找回、调用方隔离，存储错误返回未知而非未找到；Outbox 另验租户隔离、过期以及错误 writer 代次。缺完整跨库迁移后的权威路由和投递闭环。 |
 | DC-30 | 部分 | 消费者独立防重已验；缺扇出结果的状态机和 `NONE` 策略。 |
 | DC-31 | 部分 | 定时器取消/恢复与三服务 checkout 取消已验原命令查证、撤权/异参拒绝和固定审计；尚未接入通用 Saga 取消/恢复入口。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
-| DC-34 | 待验 | 跨资源旧 ID 映射和导入批次原回执。 |
+| DC-34 | 部分 | 目标 PostgreSQL 事务已验两个资源的相同旧 ID 映射到不同 UUID、原外部幂等键保留、批次重试不重复导入；实际源库退休、目标首轮领取仍待验。 |
 | DC-35 | 待验 | 一致查询视图、等待重读、撤权和清理。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、成功/冲突回执丢失后查证、重鉴权与一次审计均以真实 HTTP/PostgreSQL 验证。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
@@ -56,8 +56,8 @@
 | DC-50 | 本机通过 | 目标库批次数据、固定回执、游标与 manifest 版本原子提交；同 token 并发、提交前强杀、提交后响应丢失、异摘要冲突，以及旧核验无法激活均已验证。跨库目标唯一绑定和生产激活属于独立门槛。 |
 | DC-51 | 待验 | 失权后的对象复制和清理竞争。 |
 | DC-52 | 部分 | Saga 同计划查回激活回执；缺重建目标后拒绝旧代次。 |
-| DC-53 | 待验 | 新 attempt 使用不同物理对象 key 的原批次恢复。 |
-| DC-54 | 部分 | 事务 JOIN 回滚已验；缺公开 enqueue 入口、事务准备及作用域逃逸拒绝。 |
+| DC-53 | 部分 | 真实 Neton HTTP 与 PostgreSQL 载荷夹具已验目标提交后丢响应、重启后以新物理 key 重投仍返回首批绑定，孤儿回收不触碰获胜对象；实际对象存储和跨库接管组合仍待验。 |
+| DC-54 | 部分 | 有界 Outbox 公开 `enqueue` 已验准备后 JOIN、外层回滚和强杀无部分写入，错误 `DbContext`、未准备事务、子协程及作用域逃逸拒绝；完整通用存储桥和发布候选验收仍待完成。 |
 
 本机入口：`tools/ci/durable_dc03.py`、`tools/ci/durable_receipt_boundary.py`、`tools/ci/durable_saga.py`。同一份 macOS ARM64 debug 二进制（SHA-256 `69f361baefd4fd5e2834d5e2620efa1b96f9888da826dacf6dfdb3a3c0ee620b`）复跑通过 DC-01/DC-03、回执与事务边界、八个 Saga 专项以及 CQRS 投影。节点摘除和 Consul 的独立本机证据见 [N12 本机组合验证](2026-12-01-n12-service-rollout.md)。统一候选验收还须补跨服务追踪和发布级隔离性能对照，不用本机 debug 数据替代。
 
@@ -84,3 +84,9 @@ DC-33/DC-38 增量（框架 `a29f31e`）：macOS ARM64 上用 `tools/ci/durable_
 增量 `c52cef4`：`tools/ci/durable_payload.py` 在 macOS ARM64 debug、真实 Neton HTTP、隔离 PostgreSQL 和 MinIO 上完成载荷组（SHA-256 `4df97f38497c0a0044e1e3d65ddc1daae19dd4dcb7da4b241f004fd4d3907f4b`）。用数据库屏障卡住已提交的租约响应并强杀进程；重启只有原 owner/token 能开始一次读，错误 token、错误 owner 与并发重投均未触发第二次 GET。读进程暂停至数据库截止后，再让回收胜出并放行，未发 GET。用独立客户端修改隔离对象后返回错误而非损坏内容；上传后错误暂存令牌留下的孤儿被清理。同一构建通过 DC-14/24、Saga 启动和取消/排空、控制、迁移批次及 CQRS 回归。
 
 `4817f8f` 的 [Linux Durable 专项](https://github.com/netonframework/neton/actions/runs/46535446117/job/142260040353) 已通过；其 [Linux 签名候选应用](https://github.com/netonframework/neton/actions/runs/46535446117/job/142267776459) 在解析 KSP `2.3.14` 插件标记处失败，应用未运行。两个配置仓库从本机都返回该标记；runner 当时的失败原因不能据此定为 429。手动重跑被当前令牌拒绝；未替换版本或仓库，未改变验收门槛。
+
+并行增量：`128922e`/`0e8fcff` 补同步和异步 Inbox invocation 去重，`f25b194` 补迁移批次绑定，`4d62911` 补有界 Outbox。真实 Neton HTTP、隔离 PostgreSQL 验收 DC-25 与 DC-29/DC-34/DC-53/DC-54 的上述子场景，最终 macOS ARM64 debug 二进制 SHA-256 `a6b2ab0a292059e93e6230d0edd47cb78eb11ed1d253091a11836b02f05f819b`。同一二进制共通过 13 组脚本，含 DC-01/DC-03、回执边界、管理命令与定时器、真实 MinIO、三服务 Saga、CQRS。有界 Outbox 限定单目标 `EVENT/NONE` 的本地持久化，不证明自动投递或跨库迁移。全部入口均纳入 Linux Durable 工作流；本机 debug 是实现证据，不替代统一签名候选、Windows Durable 或性能 A/B。
+
+`c52cef4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/46553809911) 最终未通过：Linux Reference Release 在依赖解析阶段止步，未执行发布门槛；同轮 Windows Reference 通过。失败日志不足以判定为限流，GitHub 拒绝重跑该历史 job。未修改工作流门槛；新提交采用独立的正常 CI。
+
+`128922e` 的[签名候选](https://github.com/netonframework/neton/actions/runs/46602331116/job/142486421800) 归档 `publish.log` 证实 Kotlin Gradle 插件 BOM 从 Maven Central 下载时收到 429，尚无 Gradle task 执行。`5b47194` 给签名暂存和消费构建复用现有限次重试，只接受明确的任务前 Central 429；不改变签名、验包、消费或汇总门槛。
