@@ -22,7 +22,7 @@
 | DC-16 | 部分 | 过期 worker 回执被拒；已验取消后的定时查询与同一 RESULT 回调不重复推进。尚缺三者全部并发和通用 Saga 终态。 |
 | DC-17 | 部分 | 已验取消后的查询 404 或身份错配不授权重发，迟到权威成功能恢复。仍缺幂等窗口过期后的跨流程情况。 |
 | DC-18 | 待验 | 普通队列占满时的恢复预留、公平性及物理容量耗尽。 |
-| DC-19 | 待验 | 载荷预写、引用丢失和篡改拒绝。 |
+| DC-19 | 部分 | 真实 MinIO 已验上传后暂存失败的孤儿可清理、未绑定对象不能附加、内容篡改不返回业务。尚缺活引用下对象实际丢失的持久隔离。 |
 | DC-20 | 本机通过 | 嵌套 JOIN 返回后持锁停住外层，独立连接查不到回执、业务和待投事件；外层回滚后也查不到。 |
 | DC-21 | 待验 | 备份回退导致已确认状态丢失时隔离发送。 |
 | DC-22 | 待验 | 取消与最后一步成功并发；迟到副作用可追踪。 |
@@ -41,12 +41,12 @@
 | DC-35 | 待验 | 一致查询视图、等待重读、撤权和清理。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、成功/冲突回执丢失后查证、重鉴权与一次审计均以真实 HTTP/PostgreSQL 验证。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
-| DC-38 | 部分 | 续租 CAS 推进版本，限制于硬截止；过期不能复活。独占单次 PUT 的已知完成与后续 DELETE/HEAD 证明可终结清理；崩溃后结果未知则持续调度。外部直传/分片协议的静止证明及租约获取提交未知未验收。 |
+| DC-38 | 部分 | 续租 CAS 受硬截止限制；过期不能复活。独占单次 PUT 完成并再次 DELETE/HEAD 才可终结清理，结果未知则持续调度。租约获取未知已由 DC-43 覆盖；外部直传/分片静止证明仍缺。 |
 | DC-39 | 部分 | 过期 worker 不可清除待办状态；缺迟到权威证据与人工恢复竞争。 |
 | DC-40 | 部分 | Saga 单流程已有受控跨库迁移；缺通用入口、定时器和上传屏障。 |
 | DC-41 | 部分 | 已验活动 Saga claim 排空，以及截止后只接收 RESULT 证据、不继续推进源库；还缺 reader、上传的限时收尾。 |
 | DC-42 | 部分 | 已验嵌套事务边界；缺 enlist、锁升级、跨资源、池耗尽和事务内 I/O 门槛。 |
-| DC-43 | 待验 | 读租约结果未知及过期后的线性化。 |
+| DC-43 | 本机通过 | PostgreSQL 读取预约已提交而 HTTP 应答丢失，重启后原 token 只能被原 owner 消费一次；查证前无 GET。续期与回收共锁，暂停到期后恢复不能发起 GET 或成功。 |
 | DC-44 | 待验 | 通用迁移控制者换主、迟到 I/O 与批次恢复。 |
 | DC-45 | 待验 | 发布级 gate、SQL、WAL、资源消耗和 p99 对照。 |
 | DC-46 | 本机通过 | 已获共享 gate 的旧批次跨期限仍能提交，接管尝试有界拒绝；接管成功后旧 token 重启仍不能写，新控制者能查原回执。 |
@@ -80,3 +80,7 @@ DC-33/DC-38 增量（框架 `a29f31e`）：macOS ARM64 上用 `tools/ci/durable_
 增量复核：`a35b9b2` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/46531404223/job/142245975825) 实际输出取消/定时器、截止后 RESULT 和排空迁移通过；`d3b7080` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/46531893458/job/142247695037) 在编译前连续三次遇到 Maven Central 429，未执行 DC-24。旧 run 仍进行中，GitHub 拒绝单 job 重跑；当前令牌的手动 dispatch 请求返回 403。没有放宽依赖或测试门槛。`d3b7080` 同一本机二进制另复跑 MinIO、CQRS 和八个旧 Saga 专项通过。
 
 增量 `4817f8f`：`tools/ci/saga_start_keys.py` 在 macOS ARM64 debug、真实 Neton HTTP 和隔离 PostgreSQL 上通过。启动键、初始状态、首条 Outbox 同事务，提交前强杀三者均无记录；同键并发与提交后丢回执均找回原引用，异输入、异流程版本拒绝。不同调用方使用同键不会访问原 Saga；实际存储错误不返回 `NOT_FOUND`。同一构建（SHA-256 `9a529f03e4582cba455b5745ee0a296a4c54748088726324ceed0c9c5e09e3e2`）复跑 DC-24、Saga 取消/排空和八个旧 Saga 专项全通过。已接入 Linux Durable job；本条不声明签名候选或跨平台实测。
+
+增量 `c52cef4`：`tools/ci/durable_payload.py` 在 macOS ARM64 debug、真实 Neton HTTP、隔离 PostgreSQL 和 MinIO 上完成载荷组（SHA-256 `4df97f38497c0a0044e1e3d65ddc1daae19dd4dcb7da4b241f004fd4d3907f4b`）。用数据库屏障卡住已提交的租约响应并强杀进程；重启只有原 owner/token 能开始一次读，错误 token、错误 owner 与并发重投均未触发第二次 GET。读进程暂停至数据库截止后，再让回收胜出并放行，未发 GET。用独立客户端修改隔离对象后返回错误而非损坏内容；上传后错误暂存令牌留下的孤儿被清理。同一构建通过 DC-14/24、Saga 启动和取消/排空、控制、迁移批次及 CQRS 回归。
+
+`4817f8f` 的 [Linux Durable 专项](https://github.com/netonframework/neton/actions/runs/46535446117/job/142260040353) 已通过；其 [Linux 签名候选应用](https://github.com/netonframework/neton/actions/runs/46535446117/job/142267776459) 在解析 KSP `2.3.14` 插件标记处失败，应用未运行。两个配置仓库从本机都返回该标记；runner 当时的失败原因不能据此定为 429。手动重跑被当前令牌拒绝；未替换版本或仓库，未改变验收门槛。
