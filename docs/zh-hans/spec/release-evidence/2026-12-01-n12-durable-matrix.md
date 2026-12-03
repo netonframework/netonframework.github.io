@@ -114,3 +114,5 @@ DC-33/DC-38 增量（框架 `a29f31e`）：macOS ARM64 上用 `tools/ci/durable_
 macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d50565e0e1631abf2a9c551a3cc114`）验证：独立 PostgreSQL 库以真实锁排空正在提交的计时器；强杀目标后原导入数据和激活回执均不可见，同计划重启后保留到期时间与身份、只发新 token。库存/支付通过真实 Neton HTTP 和独立数据库验证目标预约、激活响应丢失、源不可达后的原计划查回和原业务命令回执，库存只释放一次、支付决定只记录一次。Checkout 原取消命令及冲突保持回执与审计时间，其他 Saga 的审计不随迁。同步/异步 Inbox 原键可查；外部载荷在本地存储及两套 MinIO 上按原批次/slot 验证，返回前重核读取租约、目标门禁及内容摘要。
 
 计时器数据库先应用 Durable V021，再启动支持迁移的 worker；旧 worker 和直接写表者不受新 API 门禁约束，切换前必须停止。计时器迁移不复制应用业务表；部署须在开放定时器前完成相关业务状态迁移。Checkout 快照 v2 新增取消审计，未完成的 v1 切换仍使用原构建。历史上没有绑定 Saga ID 的取消审计不能自动归属。库存与支付是 Checkout 专用方案，不承诺所有参与方同时开放。
+
+`122a927` 的 [Linux Durable/Saga 复跑](https://github.com/netonframework/neton/actions/runs/47205129206/job/144607058355) 已核对实跑日志：收件事务边界、活动计时器、同步/异步 Inbox 和外部载荷权威查询（CI 存储为本地文件）、库存/支付真实 HTTP 切换、三服务 Saga 排空恢复与 CQRS 均通过；不等于整条 Backend CI 或统一签名候选通过。
