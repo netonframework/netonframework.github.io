@@ -34,7 +34,7 @@
 | DC-28 | 部分 | MinIO 强杀后只回收过期 reader；双实例验证定时器归档与触发两种顺序，旧身份保留。单目标 Outbox 清理前强杀整笔回滚，重试后只去除已确认载荷、保留原键、摘要、回执及待对账载荷；压缩标记随批次复制。通用活动 Saga 和去重身份归档仍待验。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
 | DC-30 | 部分 | 消费者独立防重已验；缺扇出结果的状态机和 `NONE` 策略。 |
-| DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 走该入口。取消提交后丢弃响应、同键重试与重启查证返回同一回执；鉴权、异参拒绝和单次审计已验证。定时器和补偿恢复已有专项，尚缺通用 Saga 流程恢复入口。 |
+| DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 走该入口。取消提交后丢弃响应、同键重试与重启查证返回同一回执；鉴权、异参拒绝和单次审计已验证。补偿恢复新增只读 `findRecovery`，可在丢响应后按原键查证已接受结果，跨库迁移和重启后仍可查，不触发重放。尚缺通用流程恢复与未获准命令的固定回执。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
 | DC-34 | 部分 | 目标 PostgreSQL 事务已验两个资源的相同旧 ID 映射到不同 UUID、原外部幂等键保留、批次重试不重复导入；实际源库退休、目标首轮领取仍待验。 |
@@ -180,3 +180,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `8bd01a4`（DC-20）：真实 Neton HTTP 与独立 PostgreSQL 连接验证：外层事务捕获同步 Inbox 的过期错误后，见证记录确实提交；过期回执不存在，查询返回 404，原有效业务仍只生效一次。macOS ARM64 debug（SHA-256 `cf9db961b2406ea5f1ca0eaa56316c5e0ad63f777deb819f87f1a389406492b1`）通过两种 Inbox 的期限测试、回执事务、失败接管和迁移四组。`152078d` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47400193481) Linux Durable 通过，Linux Core、Redis 和 Linux ARM64 Transport 在依赖解析时遇 Maven Central 429。
 
 `5803d9f`（DC-31）：新增可复用的 `SagaCancellation`，由 Durable 原子保存管理回执和审计；应用仍决定状态 CAS、取消意图和补偿。协议摘要与现有取消回执一致。真实 Neton HTTP/PostgreSQL 中，见证取消已提交后不读取 HTTP 响应，同键重试及重启后查得原回执，异参拒绝且只写一次审计。macOS ARM64 debug（SHA-256 `b0d6579608c0f49d0a91660aa42fa1c43cf4502981e2ae3e399764b4808b4497`）通过 Saga 单测、取消及排空迁移、恢复预留、启动键与 Inbox 迁移。`8bd01a4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47405001626) 全绿；不替代剩余功能及整版候选验收。
+
+`e9b0ba7`（DC-31）：补偿恢复只读查证重新鉴权，精确匹配身份、命令键、代次、预期流程版本和证据，不改 checkpoint 或次数。真实 Neton HTTP 与独立 PostgreSQL 验证提交后不读取响应；迁移前目标未知，激活且两端重启后可在原计划的目标查回 `RESUMED`，未增加审计或重复补偿。macOS ARM64 debug（SHA-256 `bfbd1fafe07286d60f45200ba85db52d182aae3953a6332a0dc5d6ab9959b68b`）通过 Saga 单测及恢复、排空迁移、跨库接管、租约期限四个场景。`5803d9f` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47410424660) 已通过，不据此声明全绿。
