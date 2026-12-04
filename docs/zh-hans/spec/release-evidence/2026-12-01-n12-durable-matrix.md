@@ -14,7 +14,7 @@
 | DC-08 | 部分 | 已验证取消后迟到的库存占用只由匹配的权威结果触发释放；不重发、不发起扣款。尚未覆盖已扣款后的退款乱序。 |
 | DC-09 | 本机通过 | 固定 CQRS 投影使用分区隔离毒消息、schema 不兼容和缺口；不签发成功回执、不跳过版本，其他分区继续运行。只有权威重建覆盖被隔离版本后可切换，旧隔离记录保留。 |
 | DC-10 | 本机通过 | Checkout 固定启动和信封版本；只加载 v2 时 v1 不派发、不应用迟到结果，v2 仍能推进；重启恢复 v1 时用原启动键与原消息继续。此用例不声明通用工作流定义热升级。 |
-| DC-11 | 部分 | 已验补偿退避和并发上限；缺长断网、大批到期、容量压力和时钟偏移组合。 |
+| DC-11 | 部分 | 已验补偿退避和并发上限。两个 Outbox 实例、四个 worker 在 4096 个保留键满额及 25 条消息同时到期时经历至少两轮断网：新键拒绝，原键仍可查，接收方无假成功；复联最多两笔发送，持久退避未提前，25 条各生效一次。持续长断网与时钟偏移组合仍待验。 |
 | DC-12 | 部分 | 已验人工恢复授权；缺重放窗口和活动流程的安全清理。 |
 | DC-13 | 待验 | 应用旧 Outbox 迁移、回滚与双调度器。 |
 | DC-14 | 本机通过 | 本地事务型异步 Inbox：持久 `RECEIVED` 提交后、业务执行前强杀；两实例并发重投仍返回同一 202，恢复时业务只生效一次。业务写入后但结果提交前强杀，业务和结果一起回滚；再次重启无需重投即可处理，完成后按原键查到稳定结果。 |
@@ -142,3 +142,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `2573aa0`：macOS ARM64 debug（SHA-256 `693e8ace9a3e2910c5ec36a4b1a10055a89abdd077d5e8dea6627e78c7ceb9e1`）通过完整载荷、MinIO 外部迁移和批次切换。普通上传与迁移复制共用数据库准入；满或忙时拒绝签发新键。只证明该每租户准入门槛，不包含全局预算、存量解绑带来的额外清理责任和发布性能。`5dd0c89` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47299349587) 中 Linux、Windows、macOS 签名应用候选全部通过；Linux x64 transport、Durable、Linux ARM64 KSP 因 Maven Central 429 未完成对应验证，汇总仍红。
 
 `38db052`：同一 macOS ARM64 debug 构建（SHA-256 `ffede5e0db501ff83893f7287356bbf35fdc8e0a07934f80ea7355ef07d61a31`）通过完整载荷、MinIO 外部迁移和批次切换。用 SQL 构造临界有效租约数，两个真实服务争最后一席；普通读取没有绕过预算，租约过期可恢复容量，持锁续租期间另一实例不能新建租约。部署应用 V025 并排空旧读进程后才能依赖共享上限。`2573aa0` 的 Linux Durable 已通过；[Linux reference release](https://github.com/netonframework/neton/actions/runs/47304013295/job/144942328187) 日志确认是构建任务启动前的 Maven Central 429，已接入原有的仅限流重试，reference 两次构建及 smoke 门槛不变。
+
+`98d9c55`：同一 macOS ARM64 debug 构建（SHA-256 `cb03f58fcec61dc5e9be2f61ee75ed50b41dd042bb1d17d4e8dbbd5a5c3c7c1b`）通过自动投递、键和事务桥、排空、投递追踪及备份回退五组脚本。DC-11 新用例用 PostgreSQL 语句级见证确认另外两个 worker 在发送槽占满时仍轮询，真实断开后重投原信封，恢复后只产生原业务效果。上一轮 `38db052` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47308840461) 全绿，不替代本轮测试结果或统一发布性能验收。
