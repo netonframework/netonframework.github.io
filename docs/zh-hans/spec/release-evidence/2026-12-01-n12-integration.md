@@ -10,7 +10,7 @@
 | N12-04 | 本机 Core/HTTP/WebSocket 回归；真实管理员/会员与 Windows、Linux 的 WS-AUTH 门槛要以目标 runner 的报告为准。 |
 | N12-05 | 有界路由诊断与受信 HTTP 跨服务关联：两个真实监听器、并发跨 dispatcher、入站/出站尝试/下游父子 ID、拒绝畸形或重复传播头。未验自动重试/后台投递追踪、全链路导出器及发布级开销。 |
 | N12-06 | 实际 TLS 节点摘除：新请求不再到已摘除节点，已入场请求可排空；刷新仍由请求触发或生命周期显式调用。 |
-| N12-07 / N12-10 | 现有真实 HTTP/PostgreSQL/MinIO 故障回归；逐项状态见 [DC-01～54 台账](2026-12-01-n12-durable-matrix.md)。未完整验收：6 项本机通过、26 项部分覆盖、22 项待验。 |
+| N12-07 / N12-10 | 现有真实 HTTP/PostgreSQL/MinIO 故障回归。动态验收范围和仍未闭环的条目见 [DC-01～54 台账](2026-12-01-n12-durable-matrix.md)；历史组合构建不替代完整验收。 |
 | N12-08 | 未取得发布级隔离负载证据。普通 HTTP、WebSocket 和多服务混合负载须按预先固定的硬件、负载和阈值比较，不能用 debug 测试代替。 |
 | N12-09 | ACL 隔离的 Consul 与两个真实 Neton 进程，验证注册、续租断网、TTL 过期、恢复、滚动摘除；未视为多 agent 或跨平台结论。 |
 | N12-11 | 真实 HTTP/PostgreSQL 单流 CQRS 投影通过：重复、乱序、重建代次与原子切换；不宣称通用事件溯源。 |
@@ -24,3 +24,10 @@
 | `external-config-contract.kexe` | `bddb757ad6e518387ea781a7135d94e49a8f2311c4fda6c8d7f41e626664df3e` |
 
 Core 97、HTTP 328、WebSocket 64，本机均通过；Core/HTTP ABI 对照通过，不用 ABI 检查替代 Windows 或 Linux 运行验证。对应的 [Backend CI](https://github.com/netonframework/neton/actions/runs/46521709564) 与 [外部配置工作流](https://github.com/netonframework/neton/actions/runs/46521709691) 已触发，未据此宣称全平台通过。
+
+后续 `ffd2bdc` 仅在原 URL 明确返回 Maven Central 429 时有限重试，不更换制品、仓库或校验。之前 `901ff1d` 的 Linux Durable/Saga 和三平台签名候选应用通过；两个被 429 拦截的作业在 `ffd2bdc` 的 [依赖基线](https://github.com/netonframework/neton/actions/runs/47261805243/job/144802800244) 和 [ARM64 传输构建](https://github.com/netonframework/neton/actions/runs/47261805243/job/144802800561) 复跑通过。两份提交不是同一个签名候选。
+
+`a300ca7` 的两点增量：
+
+- N12-05：两个真实本机 Neton 监听器，第一次尝试明确 503，第二次成功。两次尝试保留同一个 operation/trace、使用不同 span，对端父 span 与尝试一致；不传播 baggage/tracestate。未验持久后台投递追踪或发布级开销。
+- N12-08：`tools/ci/release_perf_gate.py` 校验预先固定的计划摘要、签名候选及实际链接清单、服务端和压测端隔离、交替 A/B、普通 HTTP / WebSocket / 多服务混合三种负载。15 项门禁测试通过；未提供独立机器上的真实性能样本，故未通过发布级性能门槛。
