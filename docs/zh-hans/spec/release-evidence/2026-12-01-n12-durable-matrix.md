@@ -23,7 +23,7 @@
 | DC-17 | 部分 | Checkout 已验取消后的查询 404 或身份错配不授权重发。单目标 Outbox 截止后无自动或人工重发，保留期内原回执仍可对账；写入跨保留期不确认、不写冲突标记。同步与异步 Inbox 的新消息、别名在等待插入时越过接收截止，均拒绝、无新记录；已提交的原回执仍可查，原业务只生效一次。通用 Saga 跨流程仍待验。 |
 | DC-18 | 部分 | 两个真实 Neton Checkout 协调实例在共享 PostgreSQL 同时争最后一个普通名额，只有一个启动，失败键无残留；两类恢复仍能跨实例使用预留，满时暂停并可按原键恢复。独立 PostgreSQL 表空间实测 `53100`：接收方 503 并告警，无业务提交或成功回执；发送方保持 UNKNOWN，释放空间及重启后按原键重投，只生效一次并保存匹配回执。仍缺通用存储驱动及持续并发调度公平性验收。 |
 | DC-19 | 本机通过 | 真实 MinIO 验证暂存失败的孤儿可回收、未绑定对象不能附加。活引用下对象物理缺失及摘要不符均返回不可用并持久隔离；重启及对象重新出现不会解除隔离，不再读取、不重新附加、不自动回收，无权限 owner 不得知隔离原因。 |
-| DC-20 | 本机通过 | 嵌套 JOIN 返回后持锁停住外层，独立连接查不到回执、业务和待投事件；外层回滚后也查不到。 |
+| DC-20 | 本机通过 | 嵌套 JOIN 返回后持锁停住外层，独立连接查不到回执、业务和待投事件；外层回滚后也查不到。同步 Inbox 的插入等待越过截止时，即使外层捕获过期并提交自己的记录，也不提交过期回执或重复执行业务。 |
 | DC-21 | 本机通过 | `pg_restore` 与代次推进、禁止发送一起提交；封存失败则归档恢复一起回滚。独立非所有者应用账号不能解除封存。已确认消息回到 READY 后，两个代次的 worker 都不能领取。恢复库只接受独立原接收端的匹配持久回执，写前重新检查封存；缺失、错配、迟到证明均不触发重投。重启后重复对账不重复写入，无自动解封，不覆盖绕过流程的数据库克隆。 |
 | DC-22 | 本机通过 | Checkout 真实三服务 HTTP 与独立 PostgreSQL 锁屏障验证两种提交顺序：成功先提交则取消冲突；取消先提交则迟到支付成功进入人工处置，结果证据和 Inbox 回执同事务写入，不自动补偿。重启后原键、审计和回执可查，重复投递不再执行。 |
 | DC-23 | 部分 | Checkout 终态 RESULT 回执丢失、三服务重启和同一 RESULT 重投后，逐库核对三份 Outbox 仅含原命令/结果，已全部交接、调度均空闲，版本和补偿次数不变；缺通用无确认循环约束。 |
@@ -176,3 +176,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `10d3d03`（DC-17/DC-39）：旧构建在人工重投等 Outbox 行锁时越过保留期，仍返回 `APPLIED`。修复后与证明对账复用按作用域取行锁的操作，再检查保留与投递截止。真实 Neton HTTP 和 PostgreSQL 验证保持 `QUARANTINED`、无重发、重复同键返回原冲突回执、审计只写一次。macOS ARM64 debug（SHA-256 `f477d9debff80d6286e0e3b66f7a66fc5a4c4021fde55e3434d1a8e88d930b13`）通过回执证据/保留、备份、排空和跨库复制四组。`818a9a4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47389398370) Linux Durable 已通过，macOS 公共应用候选被取消，汇总未通过。
 
 `152078d`（DC-17/DC-25）：真实 Neton HTTP 与 PostgreSQL 触发器证明同步和异步 Inbox 均可能在插入等待跨截止后错误接收。修复后仅对新插入的消息和别名复查数据库期限，撤销逾期记录，不执行副作用。两个 profile 均返回 `410` 且原回执仍稳定可查。macOS ARM64 debug（SHA-256 `3d18126d95a51b8555e5c8175cd807feee5b6209a939938db71e4f8742e0de77`）通过异步 Inbox、DC-01/DC-03、失败接管、Inbox 迁移及 Saga 五组。`10d3d03` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47394549018) Linux Durable 已通过，Linux Transport 遇 Maven Central 429，Linux 参考发布构建未通过，汇总仍红。
+
+`8bd01a4`（DC-20）：真实 Neton HTTP 与独立 PostgreSQL 连接验证：外层事务捕获同步 Inbox 的过期错误后，见证记录确实提交；过期回执不存在，查询返回 404，原有效业务仍只生效一次。macOS ARM64 debug（SHA-256 `cf9db961b2406ea5f1ca0eaa56316c5e0ad63f777deb819f87f1a389406492b1`）通过两种 Inbox 的期限测试、回执事务、失败接管和迁移四组。`152078d` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47400193481) Linux Durable 通过，Linux Core、Redis 和 Linux ARM64 Transport 在依赖解析时遇 Maven Central 429。
