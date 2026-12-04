@@ -29,7 +29,7 @@
 | DC-23 | 部分 | Checkout 终态 RESULT 回执丢失、三服务重启和同一 RESULT 重投后，逐库核对三份 Outbox 仅含原命令/结果，已全部交接、调度均空闲，版本和补偿次数不变；缺通用无确认循环约束。 |
 | DC-24 | 本机通过 | PostgreSQL 独立见证业务 SQL 已执行但未提交；在独立 `FAILED` 事务提交前强杀，重启后过期领取重新判定，固定结果与账目均正确。 |
 | DC-25 | 本机通过 | Saga `startKey` 同键并发仅创建一条；同步 Inbox 两实例并发接收相同 invocation、不同 `messageId`，业务只生效一次，重启后按各自消息找回回执。异步 Inbox 在 worker 提交前接收新 `messageId` 仍为 `RECEIVED`，强杀重启共享唯一成功结果，明确失败也共享终态。两种 Inbox 均拒绝异输入。 |
-| DC-26 | 部分 | 已验迟到回执被 fencing 拒绝；缺结果先于 ACK 及锁内跨期限组合。 |
+| DC-26 | 部分 | Checkout 三服务中 RESULT 先于 ACK 提交；旧 worker 完成与续租均被 PostgreSQL 锁挡到租约过期，两者均拒绝且不改原终态。重启后新一代只查原操作的持久结果，不重发补偿。通用 Saga 存储入口仍待验证。 |
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
 | DC-28 | 待验 | 清理与活动流程、载荷引用竞争。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
@@ -134,3 +134,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `4e7f6f0`：macOS ARM64 debug（SHA-256 `184605daedf8b1ad631b79c0f90818d9ef4fcfb2fe2b9778da794419e3cf7def`）通过 V023 schema 中断/回滚、真实 MinIO 载荷完整性及迁移、收件事务边界和真实 PostgreSQL 磁盘耗尽。`ea63cd5` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47282908475/job/144872585274) 日志确认 DC-04 和 DC-23 用例实跑成功；同轮 Linux x64 transport 三次在任务启动前遇 Maven Central 429。`21fe5f7` 仅对此 job 增加有界重试，其他工作流保持原次数；已测真实任务失败与非 Central 错误不会重试，不变更任何验收断言。
 
 `614d5ca`：用上轮同一 macOS ARM64 debug 构建复跑完整载荷套件。DC-27 的 PostgreSQL 撤权测试以独立旧角色连接，通过实际锁等待证明已获准写入先完成；排在撤权后的写入、已打开旧连接和重连均收到 `42501`，重复执行撤权仍安全。真实 HTTP 从 MinIO 读回旧对象。撤权脚本只针对直接数据库权限，不能撤回对象 I/O 或代替对象存储权限撤销。此前 `4e7f6f0` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47286886811) 已全绿，不代表本轮新用例或统一发布性能验收已通过。
+
+`58b29dc`：沿用同一 macOS ARM64 debug 构建通过三服务 Saga 全部 10 个场景，新 DC-26 场景另连续通过 3 次。独立 SQL 见证完成与续租都在 lease 尚未到期时进入锁等待；用 PostgreSQL 时钟确认到期后才解锁，两个旧操作都拒绝，之后重启恢复只发送查询，不重发补偿。`614d5ca` 的 Linux Durable 和签名候选已通过，但 [Backend CI](https://github.com/netonframework/neton/actions/runs/47290952003) 汇总未通过：Linux ARM64 transport 三次因 Maven Central 429 在交叉编译前退出。沿用已测的有界重试处理，不调整门槛。
