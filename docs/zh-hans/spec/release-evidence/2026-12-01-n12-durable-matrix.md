@@ -41,7 +41,7 @@
 | DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、租户与调用方隔离、等待重读、撤权及过期身份保护；`EVENT/NONE` 不返回业务成功。清理时序来自测试事务，通用清理任务及多目标/Saga 视图仍缺。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、成功/冲突回执丢失后查证、重鉴权与一次审计均以真实 HTTP/PostgreSQL 验证。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
-| DC-38 | 部分 | 续租 CAS 受硬截止限制；过期不能复活。独占单次 PUT 完成并再次 DELETE/HEAD 才可终结清理。两个真实实例共享每租户 100 条未结清上传门槛；结果未知的 PUT 即使删过对象也继续占用名额，证明从未签发 PUT 的条目清理完才恢复一格。租约获取未知由 DC-43 覆盖；外部直传/分片静止证明仍缺。 |
+| DC-38 | 部分 | 双实例验证读租约上限 16/对象、64/租户、256/目录，满时不发 GET；事务中续租与新准入互斥。每租户共享 100 条未结清上传门槛；未知 PUT 即使删除过也占名额，证明从未签发 PUT 的条目清理后才恢复。外部直传/分片静止证明仍缺，租约获取未知由 DC-43 覆盖。 |
 | DC-39 | 部分 | 单目标 Outbox 已用真实服务验证人工重投与迟到权威证据的两种并发顺序，并跨库复制管理命令及审计。原操作不存在时留下的冲突回执、已获准重投的原回执均保留；其余管理命令类型未纳入。 |
 | DC-40 | 部分 | 内联 Outbox 与单作用域同步/异步 Inbox 已验跨库冻结、复制和原标识。Checkout 的 `RESERVING`/`CHARGING` 已验同计划迁移协调器、库存和支付，保留活跃计时器、原 Inbox/Outbox 及已绑定的取消审计。全部源退休后才开放目标，协调器最后开放；未承诺任意业务表自动迁移或跨库原子开放。 |
 | DC-41 | 部分 | 活动 Saga claim 排空与迟到 RESULT 证据已验；Outbox 原租约在截止后不能写回，独立查询取得的可信回执可在冻结前补记，冻结后源端不再查询或写入。还缺 reader、上传的限时收尾。 |
@@ -140,3 +140,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `5dd0c89`：macOS ARM64 debug（SHA-256 `2ccd45360ab9c94164d7586c9ac7053e67c17f4915ac99811b656cf1bfc4fb95`）通过同一构建的完整载荷、MinIO 外部迁移和回执边界三组脚本。过期 reader 分批回收独立于对象 GC，不在持有 reader 锁时再取 payload 锁；V024 提供按租户和到期时间扫描的索引。`58b29dc` 的 Linux Durable 和两端 transport 均通过；[Linux 应用候选](https://github.com/netonframework/neton/actions/runs/47295018195/job/144919102472) 在解析 KSP 2.3.14 时失败，macOS 和 Windows 同门槛通过，Linux 应用候选仍须复跑。
 
 `2573aa0`：macOS ARM64 debug（SHA-256 `693e8ace9a3e2910c5ec36a4b1a10055a89abdd077d5e8dea6627e78c7ceb9e1`）通过完整载荷、MinIO 外部迁移和批次切换。普通上传与迁移复制共用数据库准入；满或忙时拒绝签发新键。只证明该每租户准入门槛，不包含全局预算、存量解绑带来的额外清理责任和发布性能。`5dd0c89` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47299349587) 中 Linux、Windows、macOS 签名应用候选全部通过；Linux x64 transport、Durable、Linux ARM64 KSP 因 Maven Central 429 未完成对应验证，汇总仍红。
+
+`38db052`：同一 macOS ARM64 debug 构建（SHA-256 `ffede5e0db501ff83893f7287356bbf35fdc8e0a07934f80ea7355ef07d61a31`）通过完整载荷、MinIO 外部迁移和批次切换。用 SQL 构造临界有效租约数，两个真实服务争最后一席；普通读取没有绕过预算，租约过期可恢复容量，持锁续租期间另一实例不能新建租约。部署应用 V025 并排空旧读进程后才能依赖共享上限。`2573aa0` 的 Linux Durable 已通过；[Linux reference release](https://github.com/netonframework/neton/actions/runs/47304013295/job/144942328187) 日志确认是构建任务启动前的 Maven Central 429，已接入原有的仅限流重试，reference 两次构建及 smoke 门槛不变。
