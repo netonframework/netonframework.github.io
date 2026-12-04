@@ -31,3 +31,7 @@ Core 97、HTTP 328、WebSocket 64，本机均通过；Core/HTTP ABI 对照通过
 
 - N12-05：两个真实本机 Neton 监听器，第一次尝试明确 503，第二次成功。两次尝试保留同一个 operation/trace、使用不同 span，对端父 span 与尝试一致；不传播 baggage/tracestate。未验持久后台投递追踪或发布级开销。
 - N12-08：`tools/ci/release_perf_gate.py` 校验预先固定的计划摘要、签名候选及实际链接清单、服务端和压测端隔离、交替 A/B、普通 HTTP / WebSocket / 多服务混合三种负载。15 项门禁测试通过；未提供独立机器上的真实性能样本，故未通过发布级性能门槛。
+
+复核 [`a300ca7` Backend CI](https://github.com/netonframework/neton/actions/runs/47262991136) 的最终结果：汇总门槛、Linux Durable/Saga、签名候选和三个系统上的候选应用均通过。该历史候选不代表后续源码通过统一发布验收。
+
+`59d9261` N12-05：Outbox 在同一提交中保存已校验的追踪 ID 和原操作 span ID，迁移保留两者，重复提交不覆盖。真实 Neton HTTP/PostgreSQL 验证 503、接收已提交后发送进程强杀及重启重投的完整序列；每次尝试 span 不同，父 span 始终是原操作，原始消息和回执不变，接收业务只执行一次。未显式选入的对端不收到传播头；不持久化 baggage、tracestate 或认证头。不替代全后台组件和发布级开销验收。
