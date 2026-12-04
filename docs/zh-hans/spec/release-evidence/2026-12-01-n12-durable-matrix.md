@@ -22,7 +22,7 @@
 | DC-16 | 部分 | 过期 worker 回执被拒；已验取消后的定时查询与同一 RESULT 回调不重复推进。尚缺三者全部并发和通用 Saga 终态。 |
 | DC-17 | 部分 | 已验取消后的查询 404 或身份错配不授权重发，迟到权威成功能恢复。仍缺幂等窗口过期后的跨流程情况。 |
 | DC-18 | 部分 | Checkout 普通队列满时有恢复预留，调度跨类别与键轮转。另用独立 PostgreSQL 表空间实测 `53100`：接收方 503 并告警，无业务提交或成功回执；发送方保持 UNKNOWN，释放空间及重启后按原键重投，只生效一次并保存匹配回执。仍缺通用存储驱动及跨实例公平性验收。 |
-| DC-19 | 部分 | 真实 MinIO 已验上传后暂存失败的孤儿可清理、未绑定对象不能附加、内容篡改不返回业务。尚缺活引用下对象实际丢失的持久隔离。 |
+| DC-19 | 本机通过 | 真实 MinIO 验证暂存失败的孤儿可回收、未绑定对象不能附加。活引用下对象物理缺失及摘要不符均返回不可用并持久隔离；重启及对象重新出现不会解除隔离，不再读取、不重新附加、不自动回收，无权限 owner 不得知隔离原因。 |
 | DC-20 | 本机通过 | 嵌套 JOIN 返回后持锁停住外层，独立连接查不到回执、业务和待投事件；外层回滚后也查不到。 |
 | DC-21 | 本机通过 | 明确恢复流程：`pg_restore` 与代次推进、禁止发送一起提交。已确认消息回到 READY 后，两个代次的 worker 都不能领取，空接收端无副作用；独立原接收端按消息 ID 查回持久回执。无自动解封，不覆盖绕过流程的数据库克隆。 |
 | DC-22 | 本机通过 | Checkout 真实三服务 HTTP 与独立 PostgreSQL 锁屏障验证两种提交顺序：成功先提交则取消冲突；取消先提交则迟到支付成功进入人工处置，结果证据和 Inbox 回执同事务写入，不自动补偿。重启后原键、审计和回执可查，重复投递不再执行。 |
@@ -126,3 +126,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `0ab99bd`：同一 macOS ARM64 debug 构建（SHA-256 `64cf0a6b071a89accb73b593c6df2751dacaba95ad8c9a0e908e14eb01d55c71`）通过 `durable_disk_full.py`、`saga_cancel_final.py`、`durable_external_payload_migration.py`、`saga_cancel_drain.py` 和 `durable_receipt_boundary.py`，数据库 ABI 校验通过。磁盘用例仅填满只承载测试业务表的临时 32 MiB 卷，不填充宿主机或 WAL 所在卷；独立 PostgreSQL 日志证实 `53100`，接收方 503 不含回执，发送方保持 UNKNOWN。释放空间、重启发送方后仍使用原信封，查询双方持久回执相同，业务只执行一次。这不验证 WAL 盘耗尽或故障期间其他存储 profile 的行为。DC-22 新用例加入 Linux Durable 作业，未将本机证据算作统一签名验收。
 
 `90bd8b6` 未改变 Neton 生产代码；沿用上述二进制复跑 `durable_saga.py` 全部 9 个用例和 `durable_external_payload_migration.py`，确认 DC-06 与 DC-44 新增故障场景。`0ab99bd` 的 [Linux Durable 实跑](https://github.com/netonframework/neton/actions/runs/47273929108/job/144842970981) 已在日志中核实 DC-22 两种提交顺序均通过；不代表同轮所有 Backend CI 或统一候选通过。
+
+`b99051f`：同一 macOS ARM64 debug 构建（SHA-256 `0091c975b560cfac91906a537d28fef5ba24bd7de91614494113f580d5011a1c`）通过真实 MinIO 的载荷完整性、回收/续租及外部迁移、PostgreSQL 回执边界回归。先排空不识别隔离标记的旧载荷工作进程并应用 Durable V023，再启用新读者和回收者。此证据只覆盖 PostgreSQL 载荷目录与该 MinIO 读路径；不提供自动解除隔离，也不据此声明其他适配器或同一签名候选已通过。此前 `90bd8b6` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47275852869) 全绿，包含 Linux DC-06/DC-22 和签名候选，但不替代发布级性能 A/B。
