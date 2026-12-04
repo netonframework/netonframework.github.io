@@ -38,7 +38,7 @@
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
 | DC-34 | 部分 | 目标 PostgreSQL 事务已验两个资源的相同旧 ID 映射到不同 UUID、原外部幂等键保留、批次重试不重复导入；实际源库退休、目标首轮领取仍待验。 |
-| DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。真实清理后即使时间条件重新落入保留期，也只返回 Expired；多目标/Saga 视图仍缺。 |
+| DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。双实例后台清理首笔失败后只提交一次；即使时间条件重新落入保留期，查询仍返回 Expired。多目标/Saga 视图仍缺。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、成功/冲突回执丢失后查证、重鉴权与一次审计均以真实 HTTP/PostgreSQL 验证。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
 | DC-38 | 部分 | 双实例验证读租约上限 16/对象、64/租户、256/目录，满时不发 GET；事务中续租与新准入互斥。每租户共享 100 条未结清上传门槛；未知 PUT 即使删除过也占名额，证明从未签发 PUT 的条目清理后才恢复。外部直传/分片静止证明仍缺，租约获取未知由 DC-43 覆盖。 |
@@ -150,3 +150,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `15d992f`：同一 macOS ARM64 debug 构建（SHA-256 `08b9c9b4eaf5239eed646bc6872f14cf1c8031841a72af656d3df2fae01c92bb`）通过 Durable 控制、定时器迁移、Saga 取消排空和 Outbox 权威回执四组脚本。定时器归档及重建采用先锁业务记录再锁 timer owner，业务归档与旧身份失效原子提交，不新增 schema；只验证定时器 owner，不声明通用业务清理完成。`39c4cb6` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47318615187) 中 Linux Durable 已通过，依赖基线、Linux ARM64 transport 和 Linux x64 KSP 均查到 Maven Central 429，汇总未通过。
 
 `1c62d65`：同一 macOS ARM64 debug 构建（SHA-256 `8d285e43ad4a4d0695f9fab6dd2482f3a3699e8ff296e7a1cadd33eabdc5fb18`）通过权威回执、迁移复制、键与事务桥、状态查询和备份隔离。上线前先应用 V026 并更新 Outbox 读取与迁移参与方；旧在途计划用原构建完成后再启用限量清理。本轮未释放幂等键预算。此前 `15d992f` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47322774371) Linux Durable 已通过，依赖基线和 Linux x64 transport 因 Maven Central 429 未通过。
+
+`788b3f7`：macOS ARM64 debug（SHA-256 `a098fc5d1dd42902d7d0f546b87fa946e2673f98c858ee5fdb1776e9af11537f`）通过权威回执/后台清理、自动投递、跨库复制和备份隔离四组脚本。两个真实 Neton 清理 worker 在首笔 PostgreSQL 更新失败后恢复，独立计数看到两次尝试、一次提交；未知载荷与身份不丢，常态不启用后台任务。`1c62d65` 的 Linux Durable 已通过；[Linux reference release](https://github.com/netonframework/neton/actions/runs/47327394627/job/145021964355) 三次因 Maven Central 429 未开始构建，未改验收门槛。
