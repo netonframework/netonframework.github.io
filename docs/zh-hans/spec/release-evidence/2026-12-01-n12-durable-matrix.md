@@ -46,7 +46,7 @@
 | DC-40 | 部分 | 内联 Outbox 与单作用域同步/异步 Inbox 已验跨库冻结、复制和原标识。Checkout 的 `RESERVING`/`CHARGING` 已验同计划迁移协调器、库存和支付，保留活跃计时器、原 Inbox/Outbox 及已绑定的取消审计。全部源退休后才开放目标，协调器最后开放；未承诺任意业务表自动迁移或跨库原子开放。 |
 | DC-41 | 部分 | 活动 Saga claim 排空与迟到 RESULT 证据已验；Outbox 原租约在截止后不能写回，独立查询取得的可信回执可在冻结前补记，冻结后源端不再查询或写入。还缺 reader、上传的限时收尾。 |
 | DC-42 | 部分 | 精确 DbContext、事务身份和所属协程、嵌套 JOIN、资源错配、关闭后失效和回滚已验。单连接真池耗尽时第二笔事务不进入事务体；持业务行锁调用载荷读取会先拒绝，不建租约、不进入 MinIO 回调。其余桥接及通用等待组合未验。 |
-| DC-43 | 本机通过 | PostgreSQL 读取预约已提交而 HTTP 应答丢失，重启后原 token 只能被原 owner 消费一次；查证前无 GET。续期与回收共锁，暂停到期后恢复不能发起 GET 或成功。 |
+| DC-43 | 本机通过 | PostgreSQL 读取预约已提交而 HTTP 应答丢失，重启后原 token 只能被原 owner 消费一次；查证前无 GET。续期与回收共锁；在 reader 行锁上等到过期，预约不被消费、续租失败，均不得发起 GET 或返回成功。 |
 | DC-44 | 部分 | 真实 PostgreSQL 和 MinIO 中扣住旧 PUT/DELETE：活跃租约不能接管；到期接管保持原计划与冻结，旧控制者不能提交，迟到 I/O 不改写新绑定。PUT 尚未返回时强杀服务，迟到对象无引用；重启后原批次仍未提交，原控制凭据被接管后拒绝，继任者提交原批次一次。证据限于该 PostgreSQL/MinIO 迁移入口，不覆盖其他存储模式。 |
 | DC-45 | 待验 | 发布级 gate、SQL、WAL、资源消耗和 p99 对照。 |
 | DC-46 | 本机通过 | 已获共享 gate 的旧批次跨期限仍能提交，接管尝试有界拒绝；接管成功后旧 token 重启仍不能写，新控制者能查原回执。 |
@@ -168,3 +168,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `3d978e0`（DC-24 增量）：同一 macOS ARM64 构建用真实 Neton HTTP、隔离 PostgreSQL 复跑确定性失败、异步 Inbox 和 Inbox 迁移。第二实例的领取扫描由数据库序列见证，而非仅探活；提交未完成时两端查得同一 `RECEIVED`。强杀及接管后两个实例查得同一 `FAILED` 回执，两个尝试的业务 SQL 都回滚，账目无变化。`df01f74` 和 `0b7bba3` 的 Linux Durable 都已通过；[前一轮 Linux Transport](https://github.com/netonframework/neton/actions/runs/47356053169/job/145120748426) 和 [后一轮 Linux KSP](https://github.com/netonframework/neton/actions/runs/47361320483/job/145139298445) 的依赖解析遇 Maven Central 429，均未降低门槛。
 
 `a4423ab`（DC-38/DC-41 子场景）：旧构建在 PostgreSQL 行锁等待后仍发出已过期的 PUT，真实 Neton 返回 `STORED`。修复后取得锁再按数据库时钟核验截止；真实 PostgreSQL、Neton HTTP 和 MinIO 验收过期 PUT 未创建对象、过期 stage 不改变目录、已开始的合法 PUT 仍能结算清理。macOS ARM64 debug（SHA-256 `d9bc2f33877a13ec0914003d11de9175d2c56d8e5eb375b0c99dfb8db629c048`）通过载荷、外部载荷迁移、Inbox 迁移和迁移批次四组，不代表迁移排空的全部载荷门槛已验收。`3d978e0` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47367096633/job/145159731129) 三次在构建前遇 Maven Central 429，未运行该轮 Linux 测试。
+
+`5222d0a`（DC-38/DC-43）：旧构建在锁等待后可消耗已过期的预约，或续租并返回已过期读取的字节。修复后按现有载荷→reader 锁序取得行锁，再以 PostgreSQL 时间核验，等待 reader 时不占用全局读取预算锁。真实 Neton HTTP、PostgreSQL 和 MinIO 上，两个负例分别保持预约未消费、拒绝过期续租，同一 macOS ARM64 debug 构建（SHA-256 `014ebe8fb2be2447af3aada7b36299b36b0655f311a327a06aa1f90f0a569590`）通过载荷、外部载荷迁移、迁移批次、备份四组。`a4423ab` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47373263370) Linux Durable 和签名候选已通过，但部分其他门槛被取消，汇总未通过。
