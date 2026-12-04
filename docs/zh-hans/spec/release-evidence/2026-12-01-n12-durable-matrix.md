@@ -27,7 +27,7 @@
 | DC-21 | 本机通过 | `pg_restore` 与代次推进、禁止发送一起提交；封存失败则归档恢复一起回滚。独立非所有者应用账号不能解除封存。已确认消息回到 READY 后，两个代次的 worker 都不能领取。恢复库只接受独立原接收端的匹配持久回执，写前重新检查封存；缺失、错配、迟到证明均不触发重投。重启后重复对账不重复写入，无自动解封，不覆盖绕过流程的数据库克隆。 |
 | DC-22 | 本机通过 | Checkout 真实三服务 HTTP 与独立 PostgreSQL 锁屏障验证两种提交顺序：成功先提交则取消冲突；取消先提交则迟到支付成功进入人工处置，结果证据和 Inbox 回执同事务写入，不自动补偿。重启后原键、审计和回执可查，重复投递不再执行。 |
 | DC-23 | 部分 | Checkout 终态 RESULT 回执丢失、三服务重启和同一 RESULT 重投后，逐库核对三份 Outbox 仅含原命令/结果，已全部交接、调度均空闲，版本和补偿次数不变；缺通用无确认循环约束。 |
-| DC-24 | 本机通过 | PostgreSQL 独立见证业务 SQL 已执行但未提交；在独立 `FAILED` 事务提交前强杀，重启后过期领取重新判定，固定结果与账目均正确。 |
+| DC-24 | 本机通过 | PostgreSQL 独立见证业务 SQL 已执行却回滚；扣住独立 `FAILED` 事务时，第二实例实际轮询，仍返回原 `RECEIVED` 且不执行。强杀第一实例并推进旧租约截止后，两实例只产生一个持久 `FAILED`，账目不变。 |
 | DC-25 | 本机通过 | Saga `startKey` 同键并发仅创建一条；同步 Inbox 两实例并发接收相同 invocation、不同 `messageId`，业务只生效一次，重启后按各自消息找回回执。异步 Inbox 在 worker 提交前接收新 `messageId` 仍为 `RECEIVED`，强杀重启共享唯一成功结果，明确失败也共享终态。两种 Inbox 均拒绝异输入。 |
 | DC-26 | 部分 | Checkout 三服务中 RESULT 先于 ACK 提交；旧 worker 完成与续租均被 PostgreSQL 锁挡到租约过期，两者均拒绝且不改原终态。重启后新一代只查原操作的持久结果，不重发补偿。通用 Saga 存储入口仍待验证。 |
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
@@ -164,3 +164,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `df01f74`（N12-05、DC-40 子场景）：macOS ARM64 debug（SHA-256 `9bbed62c14fae8d1d141f47381e40a951c92b9e4d0d227457b218076d2ad345a`）复跑 Outbox 跨库迁移、持久追踪、排空接管和后台投递四组。跨库用例先在源库确定性准备追踪数据，再捕获源与目标的实际 HTTP 出站请求：信封逐字节相同，启用传播时 trace ID 不变、重投 span ID 不同；其他无追踪消息无传播头，接收方复用原回执且只生效一次。这不替代统一签名候选的完整追踪与性能验收。`e2ec36d` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47350761206) Linux Durable 已通过；签名候选三次依赖解析均遇 Maven Central 429。
 
 `0b7bba3`（DC-21）：同一 macOS ARM64 构建实跑 `durable_outbox_backup.py`，在归档恢复后让封存步骤因缺少 writer 行而失败；从独立连接确认目标保留原 writer 身份与状态，未泄漏恢复数据。重跑成功后，真实 Neton worker 使用非所有者 PostgreSQL 登录，不能修改 writer、禁用触发器、删除触发函数或切换复制角色；仍可补记原接收端的匹配回执，无重投。用例纳入既有 Linux Durable 工作流。
+
+`3d978e0`（DC-24 增量）：同一 macOS ARM64 构建用真实 Neton HTTP、隔离 PostgreSQL 复跑确定性失败、异步 Inbox 和 Inbox 迁移。第二实例的领取扫描由数据库序列见证，而非仅探活；提交未完成时两端查得同一 `RECEIVED`。强杀及接管后两个实例查得同一 `FAILED` 回执，两个尝试的业务 SQL 都回滚，账目无变化。`df01f74` 和 `0b7bba3` 的 Linux Durable 都已通过；[前一轮 Linux Transport](https://github.com/netonframework/neton/actions/runs/47356053169/job/145120748426) 和 [后一轮 Linux KSP](https://github.com/netonframework/neton/actions/runs/47361320483/job/145139298445) 的依赖解析遇 Maven Central 429，均未降低门槛。
