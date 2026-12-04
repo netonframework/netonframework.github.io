@@ -42,7 +42,7 @@
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、成功/冲突回执丢失后查证、重鉴权与一次审计均以真实 HTTP/PostgreSQL 验证。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
 | DC-38 | 部分 | 双实例验证读租约上限 16/对象、64/租户、256/目录，满时不发 GET；事务中续租与新准入互斥。每租户共享 100 条未结清上传门槛；未知 PUT 即使删除过也占名额，证明从未签发 PUT 的条目清理后才恢复。外部直传/分片静止证明仍缺，租约获取未知由 DC-43 覆盖。 |
-| DC-39 | 部分 | 单目标 Outbox 已用真实服务验证人工重投与迟到权威证据的两种并发顺序，并跨库复制管理命令及审计。原操作不存在时留下的冲突回执、已获准重投的原回执均保留；其余管理命令类型未纳入。 |
+| DC-39 | 部分 | 单目标 Outbox 已用真实服务验证人工重投与迟到权威证据的两种并发顺序，并跨库复制管理命令及审计。人工重投等行锁期间过保留期则拒绝、原命令键可复查同一冲突回执且只审计一次。原操作不存在时留下的冲突回执、已获准重投的原回执均保留；其余管理命令类型未纳入。 |
 | DC-40 | 部分 | 内联 Outbox 与单作用域同步/异步 Inbox 已验跨库冻结、复制和原标识。Checkout 的 `RESERVING`/`CHARGING` 已验同计划迁移协调器、库存和支付，保留活跃计时器、原 Inbox/Outbox 及已绑定的取消审计。全部源退休后才开放目标，协调器最后开放；未承诺任意业务表自动迁移或跨库原子开放。 |
 | DC-41 | 部分 | 活动 Saga claim 排空与迟到 RESULT 证据已验；Outbox 原租约在截止后不能写回，独立查询取得的可信回执可在冻结前补记，冻结后源端不再查询或写入。还缺 reader、上传的限时收尾。 |
 | DC-42 | 部分 | 精确 DbContext、事务身份和所属协程、嵌套 JOIN、资源错配、关闭后失效和回滚已验。单连接真池耗尽时第二笔事务不进入事务体；持业务行锁调用载荷读取会先拒绝，不建租约、不进入 MinIO 回调。其余桥接及通用等待组合未验。 |
@@ -172,3 +172,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `5222d0a`（DC-38/DC-43）：旧构建在锁等待后可消耗已过期的预约，或续租并返回已过期读取的字节。修复后按现有载荷→reader 锁序取得行锁，再以 PostgreSQL 时间核验，等待 reader 时不占用全局读取预算锁。真实 Neton HTTP、PostgreSQL 和 MinIO 上，两个负例分别保持预约未消费、拒绝过期续租，同一 macOS ARM64 debug 构建（SHA-256 `014ebe8fb2be2447af3aada7b36299b36b0655f311a327a06aa1f90f0a569590`）通过载荷、外部载荷迁移、迁移批次、备份四组。`a4423ab` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47373263370) Linux Durable 和签名候选已通过，但部分其他门槛被取消，汇总未通过。
 
 `818a9a4`（DC-17/DC-39）：旧构建在错配证明的写入等待 Outbox 行锁时仍能沿用过期前视图，返回 `CONFLICT` 并写冲突标记。真实 Neton HTTP 和独立 PostgreSQL 用阻塞见证控制顺序；修复后取锁再查保留期，更新也带保留条件。保留期在等待时结束返回 `UNKNOWN`、不更新、不重投。macOS ARM64 debug（SHA-256 `919563555d1827990810f3b5f03b67bb6d3d574ba60ad54b17650e164f56ffc0`）通过回执证据/保留、备份封存、排空接管和跨库复制四组。`5222d0a` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47383818981) Linux Durable、签名候选与三个公开应用候选均通过，部分其他门槛被取消或跳过，汇总仍未通过。
+
+`10d3d03`（DC-17/DC-39）：旧构建在人工重投等 Outbox 行锁时越过保留期，仍返回 `APPLIED`。修复后与证明对账复用按作用域取行锁的操作，再检查保留与投递截止。真实 Neton HTTP 和 PostgreSQL 验证保持 `QUARANTINED`、无重发、重复同键返回原冲突回执、审计只写一次。macOS ARM64 debug（SHA-256 `f477d9debff80d6286e0e3b66f7a66fc5a4c4021fde55e3434d1a8e88d930b13`）通过回执证据/保留、备份、排空和跨库复制四组。`818a9a4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47389398370) Linux Durable 已通过，macOS 公共应用候选被取消，汇总未通过。
