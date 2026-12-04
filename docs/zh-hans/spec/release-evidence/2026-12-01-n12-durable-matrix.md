@@ -24,7 +24,7 @@
 | DC-18 | 部分 | Checkout 普通队列满时有恢复预留，调度跨类别与键轮转。另用独立 PostgreSQL 表空间实测 `53100`：接收方 503 并告警，无业务提交或成功回执；发送方保持 UNKNOWN，释放空间及重启后按原键重投，只生效一次并保存匹配回执。仍缺通用存储驱动及跨实例公平性验收。 |
 | DC-19 | 本机通过 | 真实 MinIO 验证暂存失败的孤儿可回收、未绑定对象不能附加。活引用下对象物理缺失及摘要不符均返回不可用并持久隔离；重启及对象重新出现不会解除隔离，不再读取、不重新附加、不自动回收，无权限 owner 不得知隔离原因。 |
 | DC-20 | 本机通过 | 嵌套 JOIN 返回后持锁停住外层，独立连接查不到回执、业务和待投事件；外层回滚后也查不到。 |
-| DC-21 | 本机通过 | 明确恢复流程：`pg_restore` 与代次推进、禁止发送一起提交。已确认消息回到 READY 后，两个代次的 worker 都不能领取，空接收端无副作用；独立原接收端按消息 ID 查回持久回执。无自动解封，不覆盖绕过流程的数据库克隆。 |
+| DC-21 | 本机通过 | `pg_restore` 与代次推进、禁止发送一起提交。已确认消息回到 READY 后，两个代次的 worker 都不能领取。恢复库只接受独立原接收端的匹配持久回执，写前重新检查封存；缺失、错配、迟到证明均不触发重投。重启后按原身份重复对账不重复写入，无自动解封，不覆盖绕过流程的数据库克隆。 |
 | DC-22 | 本机通过 | Checkout 真实三服务 HTTP 与独立 PostgreSQL 锁屏障验证两种提交顺序：成功先提交则取消冲突；取消先提交则迟到支付成功进入人工处置，结果证据和 Inbox 回执同事务写入，不自动补偿。重启后原键、审计和回执可查，重复投递不再执行。 |
 | DC-23 | 部分 | Checkout 终态 RESULT 回执丢失、三服务重启和同一 RESULT 重投后，逐库核对三份 Outbox 仅含原命令/结果，已全部交接、调度均空闲，版本和补偿次数不变；缺通用无确认循环约束。 |
 | DC-24 | 本机通过 | PostgreSQL 独立见证业务 SQL 已执行但未提交；在独立 `FAILED` 事务提交前强杀，重启后过期领取重新判定，固定结果与账目均正确。 |
@@ -152,3 +152,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `1c62d65`：同一 macOS ARM64 debug 构建（SHA-256 `8d285e43ad4a4d0695f9fab6dd2482f3a3699e8ff296e7a1cadd33eabdc5fb18`）通过权威回执、迁移复制、键与事务桥、状态查询和备份隔离。上线前先应用 V026 并更新 Outbox 读取与迁移参与方；旧在途计划用原构建完成后再启用限量清理。本轮未释放幂等键预算。此前 `15d992f` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47322774371) Linux Durable 已通过，依赖基线和 Linux x64 transport 因 Maven Central 429 未通过。
 
 `788b3f7`：macOS ARM64 debug（SHA-256 `a098fc5d1dd42902d7d0f546b87fa946e2673f98c858ee5fdb1776e9af11537f`）通过权威回执/后台清理、自动投递、跨库复制和备份隔离四组脚本。两个真实 Neton 清理 worker 在首笔 PostgreSQL 更新失败后恢复，独立计数看到两次尝试、一次提交；未知载荷与身份不丢，常态不启用后台任务。`1c62d65` 的 Linux Durable 已通过；[Linux reference release](https://github.com/netonframework/neton/actions/runs/47327394627/job/145021964355) 三次因 Maven Central 429 未开始构建，未改验收门槛。
+
+`77f766e`：同一 macOS ARM64 debug 构建（SHA-256 `67b044180390160449685a5b9959632b41df9a73045b195a7dda7de0675f5253`）通过真实 Neton HTTP、独立 PostgreSQL 的备份隔离与回执对账、普通回执、排空和跨库复制。验收在正回执返回前用数据库控制暂停封存触发器，确认证明不入库；重新封存后按原消息身份补记，重启仍可查到同一回执，无重投或解封。`788b3f7` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47331483068) Linux Durable 和签名候选已通过，但依赖基线因 Maven Central HTTP 429 失败，汇总未通过。本轮没有降低门槛，也不替代统一候选验收。
