@@ -8,7 +8,7 @@
 | DC-02 | 本机通过 | 自动 Neton HTTP relay 已验接收提交后发送进程被杀、错配回执不确认；另在发送进程存活时由代理在接收提交后直接断开，同一进程重试原信封并拿到匹配回执，业务只生效一次。 |
 | DC-03 | 本机通过 | 并发重复、提交后回执丢失、订阅者隔离与重启。 |
 | DC-04 | 本机通过 | 两个独立鉴权的 Neton 进程共享 PostgreSQL，以相同消息键和调用键并发接收：不同租户各自落一次业务及独立原回执和别名回执，重启后仍可查；错凭据、跨租户信封和同键异输入均拒绝。过期后只返回已提交原回执，未见过期键不执行。 |
-| DC-05 | 部分 | 过期 claim 和新 worker fencing；Outbox 排空截止前允许原租约结算、截止后拒绝旧 worker。真实 PostgreSQL 已验读取进程强杀后重启回收过期 reader，仍有效的 lease 和原引用保留。待验其他入口停机竞争。 |
+| DC-05 | 部分 | 两个真实 Neton Outbox worker 验证过期后接管：旧 worker 先收到真实回执也不能改变新租约；新 worker 按原信封与原回执结算，接收方只生效一次。排空截止前允许原租约结算、截止后拒绝旧 worker。读取进程强杀后回收过期 reader，仍有效的 lease 和原引用保留。待验其他入口停机竞争。 |
 | DC-06 | 本机通过 | 三个真实 Neton 服务和独立 PostgreSQL：库存占用、支付成功分别在提交后丢失回执，协调器保持原状态且未确认。进程重启后用原键查得匹配的权威结果；同一信封重投返回原回执，库存与支付各只生效一次。保留原有支付拒绝后的补偿验收。 |
 | DC-07 | 本机通过 | 补偿失败回滚、结果丢失、重启与耗尽转人工并保留审计。 |
 | DC-08 | 部分 | 已验证取消后迟到的库存占用只由匹配的权威结果触发释放；不重发、不发起扣款。尚未覆盖已扣款后的退款乱序。 |
@@ -156,3 +156,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `77f766e`：同一 macOS ARM64 debug 构建（SHA-256 `67b044180390160449685a5b9959632b41df9a73045b195a7dda7de0675f5253`）通过真实 Neton HTTP、独立 PostgreSQL 的备份隔离与回执对账、普通回执、排空和跨库复制。验收在正回执返回前用数据库控制暂停封存触发器，确认证明不入库；重新封存后按原消息身份补记，重启仍可查到同一回执，无重投或解封。`788b3f7` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47331483068) Linux Durable 和签名候选已通过，但依赖基线因 Maven Central HTTP 429 失败，汇总未通过。本轮没有降低门槛，也不替代统一候选验收。
 
 `167f0af`：未改框架二进制，以同一构建运行 `saga_recovery_capacity.py` 与 `durable_disk_full.py` 均通过。PostgreSQL 锁确定两个 HTTP 请求同时处于竞争窗口，释放后仅一笔占普通名额；恢复任务跨实例使用两个预留。磁盘耗尽路径再次确认暂停、告警、不误确认和同键一次生效。双实例用例仍由现有 Linux Durable 工作流执行。上一轮 `77f766e` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47336394546) 已通过 Linux Durable、依赖基线和签名候选构建；不替代统一候选验收。
+
+`c596f04`：未改框架二进制，使用同一构建复跑 `durable_outbox_drain.py`。接收方先提交，独立 PostgreSQL 连接确认回执；用测试数据库推进旧租约截止并让第二个 Neton 实例接管。先放回旧回执并等旧 worker 再次轮询，确认新租约未变；新回执随后结算，原信封逐字节一致，独立接收库只有一次业务效果。`167f0af` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47340796559) Linux Durable 已通过；Redis 和 Linux Core 依赖下载遇 Maven Central 429，汇总未通过，未调整门槛。
