@@ -33,7 +33,7 @@
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
 | DC-28 | 部分 | MinIO 强杀后只回收过期 reader；双实例验证定时器归档与触发两种顺序，旧身份保留。单目标 Outbox 清理前强杀整笔回滚，重试后只去除已确认载荷、保留原键、摘要、回执及待对账载荷；压缩标记随批次复制。通用活动 Saga 和去重身份归档仍待验。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
-| DC-30 | 部分 | 消费者独立防重已验；缺扇出结果的状态机和 `NONE` 策略。 |
+| DC-30 | 部分 | 两个真实 Async Inbox 消费者共享 PostgreSQL，同消息键与调用键各有独立回执；后接收的消费者先失败，不影响另一目标成功。重启后同键与不同消息别名仍返回各自终态。单目标 EVENT/NONE 不产生业务结果；扇出发送侧的持久投递、聚合结果与 NONE 策略仍未完成。 |
 | DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 验证取消丢响应后的原回执查证。补偿恢复可只读查证已接受与确定拒绝的原决定，重复或异参不重执行，重启和跨库后仍可查。未知命令、失权源端和无权限请求不伪造业务决定。任意 Saga 流程恢复仍未覆盖。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
@@ -222,3 +222,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `4b98494`（DC-21 恢复代次）：旧 SQL 忽略外部预留值并仅用归档代次加一。新 SQL 必须提供 `restored_generation`，并要求大于归档代次；缺失、陈旧代次或后续约束失败均回滚归档和封存变更。真实 PostgreSQL 从代次 2 的归档恢复到预留的 11，真实 Neton 验证代次 2/3 不可查证，11 可查原回执且仍不能领取和重投。外部权威须确保代次未曾签发，脚本不声称识别绕过流程的克隆。复用 `c526f46` 的 macOS ARM64 debug 构建，通过备份、持久追踪与恢复容量三组。`c526f46` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47482374493/job/145556070495) 在构建前未解析到依赖，未运行专项；Backend 汇总未过。
 
 `f2133da`（DC-18 容量闸门）：真实 PostgreSQL 持有同一队列的事务级闸门，旧构建等至 HTTP 超时。修复为最多两秒且尊重更短的原有 lock_timeout，按 SQLSTATE 55P03 返回 503 GATE_BUSY；锁仍被持有时独立查询见不到启动键或待投记录，释放后原键可提交。macOS ARM64 debug（SHA-256 `d842f36b15cfac967d150186a37553cfb478ef41a5c9e47c467176a319acad65`）通过恢复容量、前向跨库切换及取消竞态三组，数据库 ABI check 通过。`4b98494` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47484880577) Linux Durable 已通过，Linux transport 的 Maven Central 429 仍阻断汇总。
+
+`1ba3e58`（DC-30 接收侧）：共享 PostgreSQL 上用独立行锁阻塞首个消费者，第二个真实 Neton 消费者用相同原消息键及 invocation 收到持久 FAILED；首个仍为原 202，随后独立成功。错目标、同键异参被拒绝；两端重启后原回执与各自别名继续返回原结果，账目只生效一次。macOS ARM64 debug（SHA-256 `c314ae00f5328a482e01503de8a51d8db05376a2f86c9577beb621dd4c4d5b4e`）通过异步 Inbox、明确拒绝、Outbox 状态三组。`f2133da` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47487599571) 汇总全绿，不替代本轮或统一验收。
