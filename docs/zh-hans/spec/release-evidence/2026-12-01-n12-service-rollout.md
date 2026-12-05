@@ -16,3 +16,11 @@
 | `durable-dc03.kexe` | `0a295d2f49516d18c134997e30def35c4fca8dabb623c4f60ae221c0e9926cb7` |
 
 复跑入口位于框架的 `tools/ci/consul_neton_contract.py`、`tools/ci/cqrs_projection_contract.py`。Consul 与 CQRS 已接入现有 Linux 工作流，本次只记录本机实测。跨服务追踪、完整 Durable/Saga 矩阵、发布级隔离性能对照及同一候选的跨平台统一验收仍未完成。
+
+## N12-06 出站双限额增量
+
+框架 `58f006c` 为 `ReliableHttpCalls` 增加可选的 `maxInFlightAttempts`，保留原构造签名和默认单次尝试。不配置时不创建第二个许可器；未包装客户端、入站拦截器和鉴权链未改动。逻辑许可覆盖退避与收尾，尝试许可只覆盖传输及其本地收尾；两种准入失败分开报告，不重试。
+
+macOS ARM64 使用发布版传输依赖运行 `:neton-http:macosArm64Test`，332 项通过；`:neton-http:checkKotlinAbi` 通过。真实 Neton TLS origin 验证尝试满额时第二个请求未到达上游、归还后可继续。可控传输另验证等待取消清理时不借出许可、退避时尝试许可已归还但逻辑许可仍被占用，以及取消退避后不再请求。
+
+这是 §11.6 子场景证据。传输交接前的取消和期限还缺可控时钟的边界测试；真实网关加两个上游的重试责任分配、客户端和网关不叠加重试、发布级快路径 A/B 与统一候选跨平台验收仍待完成。
