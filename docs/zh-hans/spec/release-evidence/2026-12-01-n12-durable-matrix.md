@@ -39,7 +39,7 @@
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
 | DC-34 | 部分 | 目标 PostgreSQL 事务已验两个资源的相同旧 ID 映射到不同 UUID、原外部幂等键保留、批次重试不重复导入；实际源库退休、目标首轮领取仍待验。 |
 | DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。双实例后台清理首笔失败后只提交一次；即使时间条件重新落入保留期，查询仍返回 Expired。多目标/Saga 视图仍缺。 |
-| DC-36 | 本机通过 | 首次同键并发、异参冲突、成功/冲突回执丢失后查证、重鉴权与一次审计均以真实 HTTP/PostgreSQL 验证。 |
+| DC-36 | 本机通过 | 首次同键并发、异参冲突、成功/冲突回执丢失后查证、重鉴权与一次审计均以真实 HTTP/PostgreSQL 验证。数据库等待期间撤权后，查询命中、未命中、同键重试和异参重试均拒绝，不改变原结果或审计。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
 | DC-38 | 部分 | 双实例验证读租约上限 16/对象、64/租户、256/目录，满时不发 GET；事务中续租与新准入互斥。每租户共享 100 条未结清上传门槛；未知 PUT 即使删除过也占名额，证明从未签发 PUT 的条目清理后才恢复。外部直传/分片静止证明仍缺，租约获取未知由 DC-43 覆盖。 |
 | DC-39 | 部分 | 单目标 Outbox 已用真实服务验证人工重投与迟到权威证据的两种并发顺序，并跨库复制管理命令及审计。人工重投等行锁期间过保留期则拒绝、原命令键可复查同一冲突回执且只审计一次。原操作不存在时留下的冲突回执、已获准重投的原回执均保留；其余管理命令类型未纳入。 |
@@ -212,3 +212,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `04db18e`（DC-12/DC-28）：用真实 PostgreSQL 写入屏障卡住首个 Outbox 清理事务，旧构建第二个真实 Neton 实例请求超时。修复后归档走只允许 OPEN 的共享门槛，按对账锁序跳过忙行、持锁后重新核验保留期和证据，第二实例返回零且未改载荷。强杀首个事务后原数据仍完整；重试只归档一次，保留原键和回执。macOS ARM64 debug（SHA-256 `374ee63b1cdd79cb7b31ef1b4678f6c4df8e08fc2a07992a37bb3ec9c6200866`）通过对账与归档、备份、迁移和事务桥四组。`bb2e0c1` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47468811989/job/145512115927) 三次在依赖解析时遇 Maven Central 429，未运行用例；发布依赖基线也遇 429，汇总未过。
 
 `d825646`（DC-35/DC-36 Outbox 管理回执）：真实 Neton HTTP 查询通过初次授权后被 PostgreSQL writer 锁阻塞，撤销后再放行。旧构建返回 200 和原管理回执；修复后出事务再次鉴权，返回 403、不交付回执，仍有授权的读取返回原结果且审计计数不变。macOS ARM64 debug（SHA-256 `5584cd068fdd6abe9d398e4df0ad9b904203d9679955fd9e3c1cb55f3c89eaef`）通过 Outbox 对账与归档、Durable 管理命令及 Outbox 状态查询三组。`04db18e` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47471800036) 汇总全绿；不是统一发布候选验收。
+
+`48911d4`（DC-31/DC-36 通用管理命令）：真实 Neton HTTP 和 PostgreSQL 同时阻塞四个通过初审的请求，撤权后放开。旧版查询仍返回原回执；修复后查询命中及未命中、同键重复与异参冲突统一返回 403，出事务鉴权不持锁；恢复授权后原回执、不存在及冲突各自可区分，审计仍只一条。macOS ARM64 debug（SHA-256 `c12453ce7a7c66f91a26860faaa11150547a5b15f738a8fcdfb08543dabf01e6`）通过管理命令、Outbox 对账与 Saga 取消排空三组。`d825646` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47474487053) Linux Durable 和签名候选通过，Linux Core、发布依赖基线遇 Maven Central 429，汇总未过。
