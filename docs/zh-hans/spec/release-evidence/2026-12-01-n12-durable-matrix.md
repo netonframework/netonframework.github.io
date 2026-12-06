@@ -230,3 +230,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `b41f485`（DC-41 迟到完整性结果）：真实 Neton、隔离 PostgreSQL 16 和 MinIO 上，读已进入回调后以数据库屏障扣住，推进原租约过期并确认 `QUIESCENT`，再放行损坏对象读取。旧构建实测改写了 `integrity_problem`；修复后获取现有写入门槛才允许登记完整性问题。开放时仍可登记，排空后仍拒绝损坏数据但不改写载荷目录；正常读取不增加该准入检查。macOS ARM64 debug（SHA-256 `ff64ff254ea246fa116b877553f65cef23d2bf0704a3e9ca7786d58d14e5a65d`）通过载荷排空、普通载荷、外部载荷迁移三组。此前 `d0d2db2` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47505289363) 汇总全绿，不替代本轮或 DC-41 联合迁移验收。
 
 `41cafc4`（DC-41 读提交越界）：真实 Neton HTTP、PostgreSQL 16 和 MinIO 上，先让读取进入回调并开始排空，再用延迟触发器把租约释放事务扣在 COMMIT，确认原硬截止已过才放行。旧构建实测返回 200 和原载荷；修复后按 PostgreSQL 的剩余预算建立保守的单调时间截止，提交后再核验，返回 409，租约仍正常释放。macOS ARM64 debug（SHA-256 `449234f91839ea9ad470d1b145b7e4b6e7fd5a406d312451052e4100a00b9362`）通过排空、普通载荷和外部载荷迁移三组。`b41f485` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47508341220) 中 Linux Durable 和签名候选通过，Linux x64 公开传输门槛遇 Maven Central 429 未通过，当前凭据无法重跑；不是本轮 Linux MinIO 或联合屏障证据。
+
+同提交 `41cafc4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47632030446) 已通过汇总和 Linux Durable HTTP 门槛。该工作流未执行 MinIO 专项，不能代替上文三组本机证据、DC-41 联合迁移或 1.2.0 统一签名候选验收。
