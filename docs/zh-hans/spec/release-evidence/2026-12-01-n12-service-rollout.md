@@ -30,3 +30,7 @@ macOS ARM64 使用发布版传输依赖运行 `:neton-http:macosArm64Test`，332
 `f6edea8` 以真实 TLS 转发端和 IPv4/IPv6 两个真实 TLS 上游验证三种明确分配：仅客户端重试、仅转发端重试、两边关闭。上游分别实收 3、3、1 次，两节点均核对原始服务 authority；转发端实收分别为 3、1、1 次。macOS ARM64 HTTP 全套 336 项通过。
 
 这是 §11.6 子场景证据。转发测试夹具不替代生产网关配置验收；改址安全负例、重定向和提交后断连、发布级快路径 A/B 与统一候选跨平台验收仍待完成。
+
+## N12-09 / N12-14 配置工作流复跑
+
+`f6edea8` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47671790484) 汇总通过；独立 [Consul 工作流](https://github.com/netonframework/neton/actions/runs/47671790599) 在链接前因 Maven Central 429 未开始测试。`f9eede4` 复用现有有界重试入口，仅处理任务开始前的 Central 429，并保存每次 Gradle 输出。注入 429 后确认重试，注入测试失败后确认不重试；macOS ARM64 用发布依赖重新链接（SHA-256 `84235e45f2917f8708dde9c5408516c7f5efc1256128d9449a2d1aebe7fc4997`），真实 Consul 上 CFG-01～05 和真实 Neton 注册、续租、滚动退出全部通过，不替代本轮 Linux 结果。
