@@ -3,20 +3,24 @@
 Two ways in. The fastest is to clone the starter and run it; the rest of this page builds the
 same thing from an empty directory so you can see every piece.
 
+Use the published stable Neton Framework `1.1.2` for both paths. Switch to `1.2.0` only after it is
+formally released and available on Maven Central.
+
 ## Clone and run
 
 ```bash
 git clone https://github.com/netonframework/neton-app.git
 cd neton-app
-./gradlew run
+./gradlew -PnetonVersion=1.1.2 run
 ```
 
 Open `http://localhost:8080/` — you should see **Welcome to Neton**. `/api/hello` returns
 JSON. `./gradlew run` compiles a native binary for your machine and starts it; the first build
 downloads the Kotlin/Native toolchain and takes a few minutes, later builds take seconds.
 
-The starter is a complete, minimal application: one `@Controller`, one config file, one
-versioned dependency. Edit `src/commonMain/kotlin/controller/WelcomeController.kt` and rerun.
+The starter is a complete, minimal application: one `@Controller`, one config file, and one
+framework version shared by the dependency and the KSP processor. Edit
+`src/commonMain/kotlin/controller/WelcomeController.kt` and rerun.
 
 ## From scratch
 
@@ -24,9 +28,9 @@ versioned dependency. Edit `src/commonMain/kotlin/controller/WelcomeController.k
 
 | Tool | Version | Notes |
 |---|---|---|
-| Kotlin | 2.4.0 | Neton is built on Kotlin Multiplatform (see `gradle/libs.versions.toml`) |
-| KSP | 2.3.10 | The KSP plugin is versioned independently of Kotlin |
-| Gradle | 8.x | Use the Gradle wrapper |
+| Kotlin | 2.4.20 | Compiler used by Neton Framework 1.1.2 |
+| KSP | 2.3.12 | Only needed for annotation-based examples; the DSL below does not use KSP |
+| Gradle | 8.14.4 | Generate the wrapper with an installed Gradle, or use the starter's wrapper |
 | OS | macOS / Linux / Windows | Native compilation is supported on all three |
 
 ::: tip Supported targets
@@ -45,6 +49,12 @@ Neton compiles to a Kotlin/Native binary. The current targets are:
 ```bash
 mkdir hello-neton
 cd hello-neton
+```
+
+Set the project name in `settings.gradle.kts`:
+
+```kotlin
+rootProject.name = "hello-neton"
 ```
 
 The layout you are aiming for:
@@ -67,7 +77,7 @@ Create `build.gradle.kts` with the Kotlin Multiplatform plugin and the Neton dep
 
 ```kotlin
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
+    kotlin("multiplatform") version "2.4.20"
 }
 
 repositories {
@@ -91,29 +101,33 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                implementation("com.netonstream:neton:1.0.0-beta1")
+                implementation("com.netonstream:neton:1.1.2")
             }
         }
     }
 }
 ```
 
-`com.netonstream:neton` is the only coordinate that carries a version. It pulls in the four
-modules a runnable service needs — `neton-core`, `neton-logging`, `neton-http`,
-`neton-routing` — and pins every other Neton module to the same release, so you add the rest
-**without a version**:
+`com.netonstream:neton` brings in `neton-core`, `neton-logging`, `neton-http`, `neton-routing`,
+and the matching BOM. Add optional modules managed by that BOM **without a version** in the
+same `dependencies` block:
 
 ```kotlin
-implementation("com.netonstream:neton-database")   // aligned to 1.0.0-beta1 automatically
+implementation("com.netonstream:neton-database")
 implementation("com.netonstream:neton-redis")
 implementation("com.netonstream:neton-cache")
 ```
 
-| Coordinate | What it is |
-|---|---|
-| `neton` | The entry point: core + logging + http + routing, plus version constraints for every other module |
-| `neton-<module>` | Optional modules — `database`, `redis`, `cache`, `security`, `storage`, `jobs`, `validation`, `ai` |
-| `neton-bom` | Version alignment only, for projects that want the constraints without the four base modules: `implementation(platform("com.netonstream:neton-bom:1.0.0-beta1"))` |
+If you select modules individually, use this **instead of** the `neton` entry dependency:
+
+```kotlin
+implementation(project.dependencies.platform("com.netonstream:neton-bom:1.1.2"))
+implementation("com.netonstream:neton-core")
+implementation("com.netonstream:neton-http")
+implementation("com.netonstream:neton-routing")
+```
+
+The BOM manages framework modules, not independently released libraries such as `neton-ai`.
 
 The optional modules are kept out of `neton` on purpose: they link native libraries (a Rust
 database driver, a Redis client) that Kotlin/Native would otherwise compile into every binary,
@@ -168,7 +182,7 @@ Line by line:
 1. **`Neton.run(args)`** — the framework entry point; starts the runtime container
 2. **`http { ... }`** — installs the HTTP component and sets the port
 3. **`routing { ... }`** — installs the routing component and opens the route DSL
-4. **`get("/")`** — registers a `GET /` route whose handler returns the response body directly
+4. **`get("/")`** — registers a `GET /` route. Neton wraps the returned string in the JSON response's `data` field.
 
 ::: info DSL routes vs. annotated routes
 The example above uses the DSL, which suits small services. For larger projects prefer
@@ -179,6 +193,9 @@ The example above uses the DSL, which suits small services. For larger projects 
 ### 5. Build and run
 
 ```bash
+# From scratch: generate the wrapper once if this project does not have one yet.
+gradle wrapper --gradle-version 8.14.4
+
 # macOS ARM64
 ./gradlew linkDebugExecutableMacosArm64
 ./build/bin/macosArm64/debugExecutable/hello-neton.kexe
@@ -196,11 +213,7 @@ The example above uses the DSL, which suits small services. For larger projects 
 ./build/bin/mingwX64/debugExecutable/hello-neton.exe
 ```
 
-On a successful start you should see something like:
-
-```
-[INFO] helloworld application started on 0.0.0.0:8080
-```
+The startup banner shows `Ready → http://localhost:8080`.
 
 ### 6. Verify
 
@@ -212,8 +225,8 @@ curl http://localhost:8080/
 
 Expected output:
 
-```
-Hello Neton!
+```json
+{"code":0,"message":"OK","data":"Hello Neton!"}
 ```
 
 That is a complete Neton application.
