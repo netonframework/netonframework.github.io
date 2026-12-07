@@ -33,7 +33,7 @@
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
 | DC-28 | 部分 | MinIO 强杀后只回收过期 reader；双实例验证定时器归档与触发两种顺序，旧身份保留。单目标 Outbox 清理前强杀整笔回滚，重试后只去除已确认载荷、保留原键、摘要、回执及待对账载荷；压缩标记随批次复制。通用活动 Saga 和去重身份归档仍待验。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
-| DC-30 | 部分 | 两个真实 Async Inbox 消费者共享 PostgreSQL，同消息键与调用键各有独立回执；后接收的消费者先失败，不影响另一目标成功。重启后同键与不同消息别名仍返回各自终态。单目标 EVENT/NONE 不产生业务结果；扇出发送侧的持久投递、聚合结果与 NONE 策略仍未完成。 |
+| DC-30 | 部分 | 两个真实 Async Inbox 消费者共享 PostgreSQL，同消息键与调用键各有独立回执；后接收的消费者先失败，不影响另一目标成功。重启后同键与不同消息别名仍返回各自终态。`EVENT/NONE` 已验两目标原子入队、独立回执、强杀发送方后只重投缺回执的原信封、NONE 不等待结果，以及不完整复制不能激活。请求业务结果的发送侧聚合与迁移接续未完成。 |
 | DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 验证取消丢响应后的原回执查证。补偿恢复可只读查证已接受与确定拒绝的原决定，重复或异参不重执行，重启和跨库后仍可查。未知命令、失权源端和无权限请求不伪造业务决定。任意 Saga 流程恢复仍未覆盖。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
@@ -232,3 +232,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `41cafc4`（DC-41 读提交越界）：真实 Neton HTTP、PostgreSQL 16 和 MinIO 上，先让读取进入回调并开始排空，再用延迟触发器把租约释放事务扣在 COMMIT，确认原硬截止已过才放行。旧构建实测返回 200 和原载荷；修复后按 PostgreSQL 的剩余预算建立保守的单调时间截止，提交后再核验，返回 409，租约仍正常释放。macOS ARM64 debug（SHA-256 `449234f91839ea9ad470d1b145b7e4b6e7fd5a406d312451052e4100a00b9362`）通过排空、普通载荷和外部载荷迁移三组。`b41f485` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47508341220) 中 Linux Durable 和签名候选通过，Linux x64 公开传输门槛遇 Maven Central 429 未通过，当前凭据无法重跑；不是本轮 Linux MinIO 或联合屏障证据。
 
 同提交 `41cafc4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47632030446) 已通过汇总和 Linux Durable HTTP 门槛。该工作流未执行 MinIO 专项，不能代替上文三组本机证据、DC-41 联合迁移或 1.2.0 统一签名候选验收。
+
+`120be45` / `33dc194` / `cae8671`（DC-30 `EVENT/NONE`）：真实 Neton HTTP、三个独立 PostgreSQL 库。两个收件方各提交一次；扣住其中一个已提交回执并强杀发送方，重启后仅重投该目标的逐字节原信封，复用原回执，另一个目标没有重发。两个目标均报告 `ResultNotRequested`。独立 PostgreSQL Native 测试验证容量不足无部分目标、旧 worker 不得领取扇出记录、不完整复制不能激活、完整激活后原键可查。macOS ARM64 debug（SHA-256 `3eddf417dfc06cf20c20deaa4004b6cfd49dbfce647b4dbdeb812935c9deebb3`）通过五组真实服务脚本以及两项 Native 专项；真实 HTTP 和强制启用数据库的 Native 专项均接入 Linux Durable 门槛，本轮 Linux 结果待确认。先应用 V029；不合入实验性的查询结果存储，也不宣称 DC-30 整行完成。
