@@ -234,3 +234,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 同提交 `41cafc4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47632030446) 已通过汇总和 Linux Durable HTTP 门槛。该工作流未执行 MinIO 专项，不能代替上文三组本机证据、DC-41 联合迁移或 1.2.0 统一签名候选验收。
 
 `120be45` / `33dc194` / `cae8671`（DC-30 `EVENT/NONE`）：真实 Neton HTTP、三个独立 PostgreSQL 库。两个收件方各提交一次；扣住其中一个已提交回执并强杀发送方，重启后仅重投该目标的逐字节原信封，复用原回执，另一个目标没有重发。两个目标均报告 `ResultNotRequested`。独立 PostgreSQL Native 测试验证容量不足无部分目标、旧 worker 不得领取扇出记录、不完整复制不能激活、完整激活后原键可查。macOS ARM64 debug（SHA-256 `3eddf417dfc06cf20c20deaa4004b6cfd49dbfce647b4dbdeb812935c9deebb3`）通过五组真实服务脚本以及两项 Native 专项；真实 HTTP 和强制启用数据库的 Native 专项均接入 Linux Durable 门槛，本轮 Linux 结果待确认。先应用 V029；不合入实验性的查询结果存储，也不宣称 DC-30 整行完成。
+
+同提交 `cae8671` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47924472920/job/146995984583) 已实际通过 DC-30 真实 HTTP 丢回执和两项强制数据库 Native 测试。该轮 [Published dependency baseline](https://github.com/netonframework/neton/actions/runs/47924472920/job/146995984553) 遇到 HTTP 429；不能将专项通过视为汇总或统一候选验收通过。
