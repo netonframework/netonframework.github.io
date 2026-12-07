@@ -35,7 +35,9 @@ macOS ARM64 使用发布版传输依赖运行 `:neton-http:macosArm64Test`，332
 
 `e036ffb` 验证真实慢节点：首个 TLS 节点收完整个请求后不返回响应，达到 2 秒尝试期限后，客户端用同一次调用的剩余预算选择第二个节点。两个节点各实收一次，健康节点收到原 authority 并返回成功；macOS ARM64 HTTP 全套 340 项通过。上一提交 `289fc66` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47935902238) 与[外部配置工作流](https://github.com/netonframework/neton/actions/runs/47935902430) 已通过，不代表本轮 Linux 实测。
 
-这是 §11.6 子场景证据。转发夹具和单层负例不替代生产网关验收；仍需验证网关上的同类负例、换节点后的错误服务身份拒绝、发布级快路径 A/B 和统一候选跨平台结果。
+`5a982fa` 验证换节点时重新校验证书：两个真实 TLS 节点都满足 egress，证书主机名相同；首节点的 503 触发重试，次节点因不同信任根被拒绝，未收到 HTTP 请求且没有第三次尝试。显式信任次节点证书后，同一节点可正常服务。macOS ARM64 HTTP 全套 341 项通过。上一提交 `e036ffb` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47941174923) 中 Linux Durable 通过；Linux 公开应用候选在下载 KSP 插件时遇 Maven Central 429，未实跑应用。
+
+这是 §11.6 子场景证据。转发夹具和单层负例不替代生产网关验收；仍需验证网关上的同类负例、发布级快路径 A/B 和统一候选跨平台结果。
 
 ## N12-09 / N12-14 配置工作流复跑
 
