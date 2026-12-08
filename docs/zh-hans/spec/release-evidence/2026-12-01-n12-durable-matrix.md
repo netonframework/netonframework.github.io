@@ -394,3 +394,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `7530d15` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48144155562/job/147753461283) 已实跑 CALLBACK 发送端跨库；[Linux Core](https://github.com/netonframework/neton/actions/runs/48144155562/job/147753461128) 解析序列化依赖连续遇 Maven Central 429，Backend 汇总未通过。
 
 `98451d7`（N12-05/DC-30 V036 命令投递追踪）：收件方和跨库前后的发送方使用真实 Neton HTTP 与独立 PostgreSQL 16。CALLBACK 两次网络尝试跨 writer 切换保留同一 trace ID，各有不同 span，原操作父 span 不被新 trace 的幂等重试覆盖；无 baggage/tracestate，原信封、回执、业务结果均不变。macOS ARM64 debug（SHA-256 `3a6e29bd9182cecfbfc8d18681c968477340cd024ea2d5cbbcd0e59c8cbd48e7`）通过双目标、发送端跨库、单目标回传及 QUERY 全套。V036 覆盖发送方命令交接和查证的上下文传递；接收端 RESULT worker 追踪、导出器与统一候选仍待验，新 worker 启动前需应用 V036。
+
+`98451d7` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48150269126/job/147775190690) 中 CALLBACK 跨库追踪实跑通过，但随后 EVENT 跨库回归失败：扩大了测试夹具的 HTTP 追踪安装条件，普通 EVENT 被意外加上 traceparent；整个作业及 Backend 汇总未通过。
+
+`49dfa4a` 将测试夹具安装限定在原扇出追踪场景和明确配置命令对端的场景，不动生产协议和断言。macOS ARM64 debug（SHA-256 `b2f2a970b14584737dcea63ed26cd88af283ad29bc843898eaaab864fdc2d4f8`）使用真实 Neton HTTP/PostgreSQL 16 复跑普通 EVENT 跨库（两个无追踪请求仍不带头）、带追踪 CALLBACK 跨库、双目标 CALLBACK 及 QUERY 传输/重投/排空，全部通过；修复后 Linux 待复验。
