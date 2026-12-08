@@ -33,7 +33,7 @@
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
 | DC-28 | 部分 | MinIO 强杀后只回收过期 reader；双实例验证定时器归档与触发两种顺序，旧身份保留。单目标 Outbox 清理前强杀整笔回滚，重试后只去除已确认载荷、保留原键、摘要、回执及待对账载荷；压缩标记随批次复制。通用活动 Saga 和去重身份归档仍待验。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
-| DC-30 | 部分 | 两个真实 Async Inbox 消费者各有独立回执；发送侧固定目标，查询与认证推送共用终态结算；`EVENT/NONE` 不等待业务结果。V032 自动回传及 `COMMAND/QUERY` 自动交接、查询结算、跨库接续已有实测。`COMMAND/CALLBACK` 已验独立派发、明确拒绝、错凭据、乱序、原回传重投及接收端跨库。CALLBACK 发送端跨库与统一候选仍待验。 |
+| DC-30 | 本机通过 | 两个真实 Async Inbox 消费者各有独立回执；发送侧固定目标，查询与认证推送共用终态结算；`EVENT/NONE` 不等待业务结果。V032 自动回传及 `COMMAND/QUERY` 自动交接、查询结算、跨库接续已有实测。`COMMAND/CALLBACK` 已验独立派发、明确拒绝、错凭据、乱序、原回传重投，以及收发两侧分别跨库。统一候选仍待验。 |
 | DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 验证取消丢响应后的原回执查证。补偿恢复可只读查证已接受与确定拒绝的原决定，重复或异参不重执行，重启和跨库后仍可查。未知命令、失权源端和无权限请求不伪造业务决定。任意 Saga 流程恢复仍未覆盖。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
@@ -386,3 +386,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `da9138d` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48132461771/job/147711990264) 日志已确认双目标 CALLBACK 实跑通过；[Linux Core](https://github.com/netonframework/neton/actions/runs/48132461771/job/147711990394) 下载序列化依赖连续遇到 Maven Central 429，不能记为整轮全绿。
 
 `eade86a`（DC-23/DC-30/DC-41 CALLBACK 接收方跨库）：真实 Neton HTTP 和三个独立 PostgreSQL 16 库。发送 worker 自动投递，接收方提交终态后发送端保存回传但丢失确认，强杀接收端再迁移。V032 旧目标拒绝含 V033 分类的批次且不留数据/回执/游标；升级后按原计划激活，目标保留原操作绑定、按原 wire 获确认，重启源拒写，目标账本不执行，再查错操作仍拒绝。相同 macOS ARM64 debug 构建八组 RESULT/CALLBACK 及多目标回归通过，Linux 接收端跨库、CALLBACK 发送端跨库和统一候选待验。
+
+`eade86a` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48138281228/job/147732594969) 已实跑 CALLBACK 接收端跨库；[Linux Core](https://github.com/netonframework/neton/actions/runs/48138281228/job/147732595027) 序列化依赖下载三次返回 Maven Central 429，不能计为整轮通过。
+
+`7530d15`（DC-30/DC-41 CALLBACK 发送方跨库）：真实 Neton HTTP 与三套 PostgreSQL 16。接收方已提交第一条命令回执时扣住响应，源活跃发送租约阻止冻结；推进原排空截止后冻结，迟到回执未使源重新打开或保存终态。目标验证并激活原计划，重发逐字节相同的命令，取得同一回执，原操作提交重试仍返回同一 ID；恢复可信回传后只在目标结算，接收方账目只写一次。相同 macOS ARM64 debug 构建通过双目标、发送端跨库及 QUERY 回归。DC-30 记为本机通过；新场景 Linux、收发联合迁移与其它 DC-41 通用范围、统一候选仍待验。
