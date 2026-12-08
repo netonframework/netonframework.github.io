@@ -246,3 +246,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `b1f489a` 的 [Linux Durable 日志](https://github.com/netonframework/neton/actions/runs/47960108759/job/147119990877) 已确认上述扇出 HTTP、持久追踪及两项 Native 专项通过，随后在三条投递到期未全部收敛处失败。该轮签名候选通过；Linux x64 KSP 下载遇 Maven Central 429，Windows 参考应用首轮持续健康检查在读取 HTTP 状态行时超时，Backend CI 汇总失败。当前凭据无权重跑。
 
 `e90f190`（DC-17 Outbox 子场景）：隔离 PostgreSQL 16 的触发器将已选中的领取事务延迟到发送截止。旧二进制实测留下带 token 的 `LEASED`；修复后不发起投递，沿用所有权校验清除当前租约并记录 `QUARANTINED/UNCONFIRMED`，无回执、接收方无副作用。macOS ARM64 debug（SHA-256 `531d7553efb23b8a9db6ed337bc794a8fa61e12b05c4fb4e83e8b8c51ef66268`）通过该确定性回归、三条到期对账、排空接管、扇出和持久追踪。尚未证明该路径是上轮 CI 失败的唯一成因；本提交 Linux 与 Windows 验收待确认，不提升 DC-17 整行状态。
+
+`e90f190` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47964278641) 汇总已通过，含签名候选、Windows 参考应用、Linux x64 KSP 及 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47964278641/job/147134161519)。Linux 日志确认跨截止领取、三条到期对账、备份封存、容量预留和持久投递追踪实际通过；不等于 1.2.0 的统一签名候选验收。
+
+`7669a9f`（DC-21 并发对账）：真实 `pg_dump` / `pg_restore`、隔离 PostgreSQL 16 和两个真实 Neton 恢复实例。HTTP 屏障保证两实例均已读到待对账操作，并获得独立接收方的同一原回执，才同时释放响应。仅一个返回 `APPLIED`、另一返回 `ALREADY_APPLIED`；重启后仍查回原回执，恢复库保持封存和零投递，接收方业务仅生效一次。复用 `e90f190` 的 macOS ARM64 debug 二进制连续两次通过整组恢复用例；本提交 Linux 待确认，不提升矩阵状态。
