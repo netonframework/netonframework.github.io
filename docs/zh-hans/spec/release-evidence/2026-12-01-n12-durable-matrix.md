@@ -242,3 +242,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `c3c71eb` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47955619551) 汇总已通过，不等同于 1.2.0 统一签名候选验收。
 
 `b1f489a`（N12-05、DC-30 `EVENT/NONE`）：真实 Neton HTTP 和隔离 PostgreSQL 16，两个目标的投递记录保留原 trace 和同一操作 span。扣住已提交的回执并强杀发送方后，仅缺回执的目标收到原信封重投，使用新 span、复用原回执且业务不重复。用另一 trace 同键重提仍返回原登记，不改持久追踪；出站不传播 `baggage` 或 `tracestate`。使用发布版依赖重新链接的 macOS ARM64 debug（SHA-256 `7aa685286efc10b7016bb830f7fced5eb459ea3dc4ef9673d6e2ac5e0e0f5880`）通过该 HTTP 用例、两项 PostgreSQL Native 专项、单目标持久追踪和有界 Outbox 回归。请求结果聚合及迁移接续仍未验收；本提交 Linux 结果尚未确认。
+
+`b1f489a` 的 [Linux Durable 日志](https://github.com/netonframework/neton/actions/runs/47960108759/job/147119990877) 已确认上述扇出 HTTP、持久追踪及两项 Native 专项通过，随后在三条投递到期未全部收敛处失败。该轮签名候选通过；Linux x64 KSP 下载遇 Maven Central 429，Windows 参考应用首轮持续健康检查在读取 HTTP 状态行时超时，Backend CI 汇总失败。当前凭据无权重跑。
+
+`e90f190`（DC-17 Outbox 子场景）：隔离 PostgreSQL 16 的触发器将已选中的领取事务延迟到发送截止。旧二进制实测留下带 token 的 `LEASED`；修复后不发起投递，沿用所有权校验清除当前租约并记录 `QUARANTINED/UNCONFIRMED`，无回执、接收方无副作用。macOS ARM64 debug（SHA-256 `531d7553efb23b8a9db6ed337bc794a8fa61e12b05c4fb4e83e8b8c51ef66268`）通过该确定性回归、三条到期对账、排空接管、扇出和持久追踪。尚未证明该路径是上轮 CI 失败的唯一成因；本提交 Linux 与 Windows 验收待确认，不提升 DC-17 整行状态。
