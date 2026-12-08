@@ -298,3 +298,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `02bd499` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48012884798/job/147294841259) 已通过 V032 迁移门槛；Core 和 Linux x64 参考构建因 Maven Central 429 失败，汇总未过，当前凭据无法重跑。
 
 `c9c3622`（DC-23/DC-30 跨库后 HTTP 自动回传）：真实 Neton HTTP、发送方与接收方源/目标三个独立 PostgreSQL 16。对端终态已提交时扣住确认并强杀源 worker；控制工具先复制和核验后退出，新进程重用原计划和批次才退休源、激活目标。待机拒绝查证和发包；目标激活后用完全相同的 RESULT 继续 HTTP，保存匹配确认，源重启仍拒写且尝试次数不变。目标业务账本不执行，发送方无确认循环。macOS ARM64 debug（SHA-256 `2a63cf9126c622750a9ae08d62f9e5a95fa866674a7e1772eba6184e91ba51af`）连续两次通过该用例及同库重启用例，迁移批次和发送侧回归通过；本提交 Linux 待确认。
+
+`c9c3622` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48017144212/job/147308849184) 已通过；同轮 Linux/Windows 签名候选应用检查已通过，但 Redis 用例因 Maven Central 连续返回 HTTP 429 停在依赖解析，不能记为 Backend CI 全绿。
+
+`aedead2`（DC-23/DC-30 V032 有界重投）：沿用同一 macOS ARM64 二进制，真实 Neton HTTP、两个独立 PostgreSQL 16。第一次确认在对端提交后丢失；重启后 relay 返回七次操作 ID 错配的 HTTP 200 回执。八次 RESULT 原字节一致；不确认错配结果，第八次后持久记录为 `NEEDS_ATTENTION` 并清除租约。再次重启后原回执仍可查，业务只生效一次。已有的同库和跨库恢复用例同轮通过。此提交为验收补充，新用例 Linux 结果、队列容量饱和和统一候选仍待验。
