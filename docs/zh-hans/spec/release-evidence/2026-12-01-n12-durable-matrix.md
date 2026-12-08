@@ -346,3 +346,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `19b67b2` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48073140755) 汇总通过；[Linux Durable](https://github.com/netonframework/neton/actions/runs/48073140755/job/147501010819) 日志已确认 QUERY 命令用例实跑通过。
 
 `4fc6d3f`（DC-30 V034 发送端原子持久入队）：真实 Neton HTTP 和 PostgreSQL 16 在第二个目标写入前注入失败，独立连接确认提交键、结果计划、两条 wire 均未留下。解除故障后原键入队成功，重启后交换目标输入顺序也返回原操作 ID，异参冲突、无 EVENT/NONE Outbox 行。macOS ARM64 debug（SHA-256 `d9c3a1e5f2906bd17a52287b6d02488f57f92415f9b0e646626f2854402a6451`）通过 QUERY 传输、入队以及旧发送侧对账与跨库回归。V034 新 wire 的跨库实跑、自动领取/重投和统一候选待验；不把已入队作为网络确认。
+
+`4fc6d3f` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48078731403/job/147520652533) 已通过；同轮 [Linux transport](https://github.com/netonframework/neton/actions/runs/48078731403/job/147520651925) 在已发布 TLS / OpenSSL 的解析阶段多次遇 Maven Central 429，不能算传输验收通过。
+
+`5d282ce`（DC-30/DC-50 QUERY 发送意图跨库）：真实 Neton HTTP、两个主库及独立收件方 PostgreSQL 16。源 V034，目标 V030；将两条命令 wire 与旧结果计划、普通事件一同纳入复制。旧目标拒绝命令页，独立连接确认原提交键、批次回执不存在，游标和 manifest 未变。目标升级 V034 后重试原页、核验并激活，按原键返回同一操作 ID、两条原始 wire 完全一致。相同 macOS ARM64 debug 构建的发送侧结果、QUERY 传输和原子入队均通过；只验已入队意图，不代表自动领取、重投或统一候选通过。
