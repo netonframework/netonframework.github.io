@@ -354,3 +354,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `5d282ce` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48083859402/job/147538879591) 已实跑通过发送端跨库及 QUERY 入队；Backend 汇总未通过，多个 macOS 作业被取消，不能计作候选验收。
 
 `2c29335`（DC-01/DC-30 QUERY 发送端业务与入队同事务）：真实 Neton HTTP 和独立 PostgreSQL 16。发送业务 SQL 已写入后故意抛错，独立连接确认业务、提交键、计划和全部 wire 回滚；原键成功重试后重启、同键重复，返回同一操作 ID，业务行只有一条。异参及用无业务写入模式重放同键均拒绝。macOS ARM64 debug（SHA-256 `6390bbf9722485057d939743ccda891330b966b8ca26416fa5c40c45a6eab88e`）通过 QUERY 传输、原子入队、有意图跨库及发送侧结算回归。仍不包含后台领取或自动发送，新用例 Linux 待验。
+
+`2c29335` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48090327066/job/147561897957) 已通过；同轮汇总未记为全绿。
+
+`20cb357`（DC-03/DC-30 V035 QUERY 自动交接）：真实 Neton HTTP、两个独立 PostgreSQL 16。接收提交 RECEIVED 后扣住回执并强杀发送端，重启按过期租约重领原 wire，只用匹配回执推进 `HANDED_OFF`；本地终态表为空，接收方随后只执行一次并可用原键查询终态。macOS ARM64 debug（SHA-256 `b563b1c6ddcdb641fc49687925f1e0eee521d490f124f85f40adeecb8dc7bca1`）另通过原子入队、单次传输、V034 跨库和回传结算回归。V035 实现持久租约/退避/耗尽，兼容新控制器的排空与拷贝；活跃 V035 租约联合跨库、自动轮询结算、CALLBACK、Linux 与统一候选仍待验。
