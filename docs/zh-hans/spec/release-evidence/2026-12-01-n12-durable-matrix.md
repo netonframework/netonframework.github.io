@@ -310,3 +310,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `e23c647` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48026048262/job/147338849036) 在容量用例之前失败：用于验证冻结拒绝的待机探测进程仍在后台轮询，迁移新控制进程争用非阻塞排他 Inbox gate，返回 `InboxUnavailable`。该轮未执行 Linux 满载用例，Backend 汇总未通过。
 
 `a8f4bb9` 调整故障夹具，不改变生产锁或断言。先用真实服务验证冻结的源和待机目标拒绝请求，再退出探测进程并由独立 PostgreSQL 连接见证各库探测连接全部排空；新控制进程按原计划退休源、激活目标。随后重启两侧，仍验证源拒写、目标交付同一 RESULT 且业务不重复。相同 macOS ARM64 debug 构建的四个 RESULT 场景均通过，另在独立 PostgreSQL 16 上额外复跑四次跨库场景均通过。修复后 Linux 尚待复验。
+
+`a8f4bb9` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48031180377) 汇总通过；[Linux Durable 实跑日志](https://github.com/netonframework/neton/actions/runs/48031180377/job/147356286148) 确认修复后的跨库场景、错配回执耗尽及 256 条待投容量均通过。
+
+`347c177`（DC-18/DC-23 V032 保留容量）：同一 macOS ARM64 debug 构建，真实 Neton HTTP 与两个独立 PostgreSQL 16。以同一作用域的 4096 条已确认占位记录单独打满保留上限，未确认数为零，仍不允许账本事务提交；原回执保持 202，发送端未收到终态，已有记录未被挤出。用 SQL 移除一条合成占位记录后自动恢复，原回执结算、业务一次落账，保留记录总数重新达到 4096。五个 RESULT 场景同轮通过。此处人为腾位仅用于隔离容量条件，不代表生产历史清理或可释放保留键；新用例 Linux、通用存储容量及统一候选待验。
