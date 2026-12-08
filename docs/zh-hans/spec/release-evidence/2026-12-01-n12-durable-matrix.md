@@ -358,3 +358,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `2c29335` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48090327066/job/147561897957) 已通过；同轮汇总未记为全绿。
 
 `20cb357`（DC-03/DC-30 V035 QUERY 自动交接）：真实 Neton HTTP、两个独立 PostgreSQL 16。接收提交 RECEIVED 后扣住回执并强杀发送端，重启按过期租约重领原 wire，只用匹配回执推进 `HANDED_OFF`；本地终态表为空，接收方随后只执行一次并可用原键查询终态。macOS ARM64 debug（SHA-256 `b563b1c6ddcdb641fc49687925f1e0eee521d490f124f85f40adeecb8dc7bca1`）另通过原子入队、单次传输、V034 跨库和回传结算回归。V035 实现持久租约/退避/耗尽，兼容新控制器的排空与拷贝；活跃 V035 租约联合跨库、自动轮询结算、CALLBACK、Linux 与统一候选仍待验。
+
+`20cb357` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48097143847/job/147586251581) 在三次 Maven Central 429 后未能解析 `kotlin-reflect:2.4.21`，未执行测试。
+
+`7e3780b`（DC-03/DC-30 QUERY 自动对账）：真实 Neton HTTP 和两个独立 PostgreSQL 16。重启交接后用固定查询端点自动查证，202 不结算；受控代理将已提交终态的回执 ID 改错，接收方身份及其他字段不变，发送端终态表仍为空；恢复原回执后只结算一次、原命令不重发。查证使用独立的持久调度、租约条件和发送方保留期限；迁移排空包含查证租约，过期旧 worker 不能写入。macOS ARM64 debug（SHA-256 `68a8e8832426b05003e4cf8b97aa96b36c72a34c06e4374854dbb15291258ee1`）通过 QUERY 传输、入队、重投/对账及既有发送侧跨库回归。活跃查证租约竞争的独立故障用例、CALLBACK、Linux 和统一候选待验。
