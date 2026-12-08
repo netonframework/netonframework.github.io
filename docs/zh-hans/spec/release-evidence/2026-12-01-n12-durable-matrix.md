@@ -402,3 +402,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `49dfa4a` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48155874470/job/147794934062) 已复验通过，日志实际执行了普通 Outbox 跨库和 CALLBACK 发送方跨库。Linux x64 Core 和公开应用候选构建均耗尽 Maven Central 限流重试，[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48155874470) 未通过。
 
 `c3277ca`（N12-05/DC-23/DC-30 V037 接收端 RESULT 追踪）：真实 Neton HTTP、独立 PostgreSQL 16。首次接受的 CALLBACK 在 canonical Inbox 持久保存接收 span；接收方提交后丢失 RESULT 回执，重启并切库后按原结果重投，两次 HTTP 尝试沿用发送方 trace ID、使用不同 span，无 baggage/tracestate，业务仅生效一次。目标缺 V037 时迁移批次没有提交；补迁移后按原计划恢复。macOS ARM64 debug（SHA-256 `a3aaf67d4cc43adcc4d4dfbf9f01efb9eeb6410b51bdcb5f1cc023be47ac67c4`）通过 RESULT、CALLBACK 扇出和 Inbox 迁移回归，含普通 RESULT 不带 traceparent。Linux、导出器端到端及统一候选仍待验，不提升矩阵整行状态。
+
+`c3277ca` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48162010187/job/147816758393) 三次在任务执行前解析 `kotlin-reflect:2.4.21` 时被 Maven Central 429 限流，未运行故障用例；该作业当前无法单独重跑。`0c18da6` 复用上一段同一 macOS 二进制和独立 PostgreSQL 16，把真实 HTTP 测试固定为已知 trace ID：未授权的有效信封返回 401，不留下 Inbox；带另一 trace ID 的发送方同键登记及切库后的接收方重投均未改写原 trace。全部八组 RESULT 用例通过；新提交的 Linux 和统一候选仍待验。
