@@ -362,3 +362,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `20cb357` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48097143847/job/147586251581) 在三次 Maven Central 429 后未能解析 `kotlin-reflect:2.4.21`，未执行测试。
 
 `7e3780b`（DC-03/DC-30 QUERY 自动对账）：真实 Neton HTTP 和两个独立 PostgreSQL 16。重启交接后用固定查询端点自动查证，202 不结算；受控代理将已提交终态的回执 ID 改错，接收方身份及其他字段不变，发送端终态表仍为空；恢复原回执后只结算一次、原命令不重发。查证使用独立的持久调度、租约条件和发送方保留期限；迁移排空包含查证租约，过期旧 worker 不能写入。macOS ARM64 debug（SHA-256 `68a8e8832426b05003e4cf8b97aa96b36c72a34c06e4374854dbb15291258ee1`）通过 QUERY 传输、入队、重投/对账及既有发送侧跨库回归。活跃查证租约竞争的独立故障用例、CALLBACK、Linux 和统一候选待验。
+
+`7e3780b` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48102433660/job/147605073440) 已实跑自动结算；[Linux reference](https://github.com/netonframework/neton/actions/runs/48102433660/job/147605073224) 留存日志显示下载发布版 OpenSSL 连续遇 Maven Central 429，不能计为发布门槛通过。
+
+`9971b01`（DC-05/DC-26/DC-41 V035 活跃查证跨库）：真实 Neton HTTP、PostgreSQL 16 源/目标 writer 与独立收件库。受控代理在活跃查证租约内扣住正确终态，第一次冻结返回 false；数据库推进排空截止后才冻结，清除 token 但保留交接和回执。释放原 worker 的迟到响应后，原计划复制、核验并激活目标；目标按原回执只查证和结算，原命令没有额外重发、业务一次落账，源始终关闭且终态未写入。相同 macOS ARM64 debug 构建四组 QUERY 用例通过；新用例 Linux、通用 Saga/对象联合屏障与统一候选仍待验。
