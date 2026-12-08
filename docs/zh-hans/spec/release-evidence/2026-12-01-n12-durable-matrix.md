@@ -330,3 +330,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `6642286` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48051829639/job/147427232282) 和 [Linux 传输测试](https://github.com/netonframework/neton/actions/runs/48051829639/job/147427232371) 都实跑通过；macOS 公开应用候选被取消，Backend 汇总未通过。
 
 `1d07275`（DC-18/DC-23 RESULT 持久失败分类）：V033 将未确认、次数耗尽和截止到期分类与投递状态同事务持久化；精确确认时清除。真实 Neton HTTP/PostgreSQL 16 验证耗尽和过期重启后用原回执查到不同原因，已知分类随 Inbox 批次复制，目标重新发送同一 RESULT 并确认一次。未分类的旧记录不补造原因。macOS ARM64 debug（SHA-256 `882d56e30e3c580333c43a225dec7e1847b05159141852a0001c855ffc780de6`）六组 RESULT 以及仅安装 V032 的 Inbox 迁移和联合激活回归通过。升级须先停止旧 RESULT worker、完成在途迁移，两侧应用 V033 后再启用新 worker；本轮 Linux 与统一候选待验。
+
+`1d07275` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48056672869/job/147443859545) 通过；[Redis](https://github.com/netonframework/neton/actions/runs/48056672869/job/147443859657) 依赖 `rethis:0.4.5` 连续三次返回 Maven Central 429，尚未执行 Redis 合约测试，Backend 汇总未通过。
+
+`0205675`（DC-27/DC-50 RESULT 跨版本故障验收）：源 V033、目标 V032 时，带失败分类的同一批次由新控制器拒绝。独立 PostgreSQL 连接核对目标 Inbox、RESULT、批次回执均为空，游标和 manifest 版本保持 0，未核验，两侧保持关闭。目标应用 V033 后，新控制进程沿用原计划及批次，保留分类，激活后通过真实 Neton HTTP 重投完全相同的 RESULT；源仍拒写，业务只生效一次。同一 macOS ARM64 debug 构建六组回归通过，Linux 与统一候选待验。
