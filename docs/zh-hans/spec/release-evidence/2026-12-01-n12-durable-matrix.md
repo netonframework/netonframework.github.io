@@ -282,3 +282,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `9bd0d02` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47995955264) 汇总通过；[Linux Durable](https://github.com/netonframework/neton/actions/runs/47995955264/job/147239228514) 日志确认目标鉴权、推送与查询竞争、冻结后接续实际通过。
 
 `4558092`（DC-23/DC-30 同事务回传意图）：Async Inbox 可选择把原终态回执交给同事务的本地持久队列。真实 Neton HTTP 与 PostgreSQL 16 在成功和确定拒绝两条路径分别扣住意图写入并强杀进程；成功的业务写入在强杀后回滚，拒绝的业务写入始终未提交，两者原回执重启后各只产生一个意图。意图写入不延长别名与终态索引更新的等待；未提交期间别名仍获原 `RECEIVED` 语义，且不产生额外意图。macOS ARM64 debug（SHA-256 `e12eac46193203ac926c76ff3ecf1e7571ca98118180ff6b90cbf62f77360188`）通过成功/拒绝、推送竞争及 Inbox 迁移回归。本轮只验收接收端持久意图，队列容量策略、自动 HTTP 派发、匹配确认和迁移其重投状态仍须实现和实测。
+
+`4558092` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48000329225) 已通过，包含 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48000329225/job/147253610671) 的终态意图强杀恢复。
+
+`f351de8`（DC-23/DC-30 RESULT HTTP 匹配确认）：对端在真实 Neton HTTP/PostgreSQL 已提交后，依次丢弃响应、返回裸 200、返回内容错配的结构化回执和截断匹配响应；发送端均保留未知，只接受完整匹配的回执。五次原 RESULT 逐字节一致，接收方终态不变，ACK 不产生新的 RESULT。macOS ARM64 debug（SHA-256 `449832d4272db5498edfd5629efd1e234439d964f6be047e1052addc87d24f39`）通过该用例、扇出重投、原 Outbox 自动投递和持久追踪。Linux 待确认；本轮实现单次传输，尚未将接收端持久意图接入自动回传 worker。
