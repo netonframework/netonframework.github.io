@@ -302,3 +302,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `c9c3622` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48017144212/job/147308849184) 已通过；同轮 Linux/Windows 签名候选应用检查已通过，但 Redis 用例因 Maven Central 连续返回 HTTP 429 停在依赖解析，不能记为 Backend CI 全绿。
 
 `aedead2`（DC-23/DC-30 V032 有界重投）：沿用同一 macOS ARM64 二进制，真实 Neton HTTP、两个独立 PostgreSQL 16。第一次确认在对端提交后丢失；重启后 relay 返回七次操作 ID 错配的 HTTP 200 回执。八次 RESULT 原字节一致；不确认错配结果，第八次后持久记录为 `NEEDS_ATTENTION` 并清除租约。再次重启后原回执仍可查，业务只生效一次。已有的同库和跨库恢复用例同轮通过。此提交为验收补充，新用例 Linux 结果、队列容量饱和和统一候选仍待验。
+
+`aedead2` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48021479014/job/147323371175) 日志已核对，跨库回传和错配回执耗尽均实跑通过。[Linux x64 KSP](https://github.com/netonframework/neton/actions/runs/48021479014/job/147323371338) 的留存 `clean.log` 证实下载 `kotlin-scripting-compiler-embeddable:2.4.21` 时收到 Maven Central 429，增量验收未完成，Backend 汇总未通过。
+
+`e23c647`（DC-18/DC-23 V032 待投容量）：同一 macOS ARM64 debug 构建，真实 Neton HTTP 与两个独立 PostgreSQL 16。预占同一作用域 256 个未确认名额，独立连接通过非事务序列确认 worker 已执行账本 SQL，账本仍未提交，HTTP 重查仍返回原 202 和同一回执，发送端无终态。释放一个测试名额后无需重投入站即可按原回执自动恢复，发送端收到并持久确认，业务仅生效一次。同轮复跑同库、跨库及错配耗尽测试通过。仅覆盖 256 条未确认记录的上限；4096 条保留记录上限、通用恢复容量和统一候选仍待验。
