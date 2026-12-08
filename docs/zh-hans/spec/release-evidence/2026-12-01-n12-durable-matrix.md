@@ -254,3 +254,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `7669a9f` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47968157640/job/147147096912) 已实际通过双实例并发对账。签名候选与 Windows 参考应用通过；Linux ARM64 KSP 在 Native 依赖解析中遇 Maven Central 429，原生执行因此跳过，Backend 汇总失败。当前凭据不能重跑失败任务。
 
 `1595f91`（DC-21 运维误调用）：在隔离 PostgreSQL 16 上不带事务和命令行停错参数误运行封存脚本，旧版在 `LOCK TABLE` 失败后仍更换原触发器（OID 改变）；新版立即非零退出，原触发器、代次及证据均保留。正常恢复仍必须从归档开始使用同一事务及命令行停错参数。复用 `e90f190` 的 macOS ARM64 debug 二进制通过真实 Neton HTTP 的备份恢复、容量预留和持久投递追踪三组；本提交 Linux 待确认，不提升矩阵状态。
+
+`1595f91` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47972395014/job/147161444946) 已实际通过误调用保护、恢复容量和持久追踪。该轮签名候选、Windows 参考与 Linux ARM64 KSP 通过；Linux x64 Core 和 Linux ARM64 已发布依赖传输构建遇 Maven Central 429，汇总失败。当前凭据无法重跑。
+
+`72951ea`（DC-21 对账结算与维护竞争）：在真实 Neton HTTP 和隔离 PostgreSQL 16 中，两次对账均已核验封存，随后等待同一投递行锁。旧版允许维护事务禁用封存触发器；新版在短本地事务内持共享 writer 表锁，维护命令因锁超时拒绝，两次对账仍只有一次落账。先前的反向顺序仍成立：远端查询期间允许维护，封存被禁用后拒绝结算。macOS ARM64 debug（SHA-256 `a5a212153ce3ba16d756f9c96b38d82159ff627fd4bd9543010b483d58980cc9`）连续两次通过备份恢复整组及 Outbox 到期、保留期、跨库审计回归。本提交 Linux 待确认，不提升矩阵状态。
