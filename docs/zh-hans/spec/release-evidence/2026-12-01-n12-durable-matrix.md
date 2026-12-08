@@ -236,3 +236,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `120be45` / `33dc194` / `cae8671`（DC-30 `EVENT/NONE`）：真实 Neton HTTP、三个独立 PostgreSQL 库。两个收件方各提交一次；扣住其中一个已提交回执并强杀发送方，重启后仅重投该目标的逐字节原信封，复用原回执，另一个目标没有重发。两个目标均报告 `ResultNotRequested`。独立 PostgreSQL Native 测试验证容量不足无部分目标、旧 worker 不得领取扇出记录、不完整复制不能激活、完整激活后原键可查。macOS ARM64 debug（SHA-256 `3eddf417dfc06cf20c20deaa4004b6cfd49dbfce647b4dbdeb812935c9deebb3`）通过五组真实服务脚本以及两项 Native 专项；真实 HTTP 和强制启用数据库的 Native 专项均接入 Linux Durable 门槛，本轮 Linux 结果待确认。先应用 V029；不合入实验性的查询结果存储，也不宣称 DC-30 整行完成。
 
 同提交 `cae8671` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47924472920/job/146995984583) 已实际通过 DC-30 真实 HTTP 丢回执和两项强制数据库 Native 测试。该轮 [Published dependency baseline](https://github.com/netonframework/neton/actions/runs/47924472920/job/146995984553) 遇到 HTTP 429；不能将专项通过视为汇总或统一候选验收通过。
+
+`c3c71eb`（DC-18 容量配置锁）：真实 Neton HTTP 和 PostgreSQL 上，数据库锁见证旧构建在读取已固定容量配置时阻塞超过 6 秒。修复后沿用原有锁超时覆盖配置读取和首次写入，两种阻塞均返回 503 `GATE_BUSY`，不占提交键、不写队列，释放锁后用原键继续；成功返回后恢复原业务 SQL 超时设置。macOS ARM64 debug（SHA-256 `d4d4b711646b6756d68e2fb92b1ed31a2c73741941f0c5110082cd8d24c4d922`）通过容量、取消排空、前向迁移、备份隔离和持久投递追踪五组。不提升 DC-18 整行状态。

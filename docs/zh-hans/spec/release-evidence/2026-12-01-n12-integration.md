@@ -37,3 +37,5 @@ Core 97、HTTP 328、WebSocket 64，本机均通过；Core/HTTP ABI 对照通过
 `59d9261` N12-05：Outbox 在同一提交中保存已校验的追踪 ID 和原操作 span ID，迁移保留两者，重复提交不覆盖。真实 Neton HTTP/PostgreSQL 验证 503、接收已提交后发送进程强杀及重启重投的完整序列；每次尝试 span 不同，父 span 始终是原操作，原始消息和回执不变，接收业务只执行一次。未显式选入的对端不收到传播头；不持久化 baggage、tracestate 或认证头。不替代全后台组件和发布级开销验收。
 
 `d6fb588`（N12-03 候选门槛）：公开应用入口仅在 Gradle 任务开始前确认原 Maven Central 请求返回 429 时有限重试，保留每次日志，不替代签名或应用验收。候选相关 40 项测试通过，含插件解析的实际日志格式、次数耗尽和非 429/任务已开始不重试。使用 `5a982fa` 的[已签名 CI 候选](https://github.com/netonframework/neton/actions/runs/47946038629) 本机复跑 macOS ARM64：两次链接、两轮健康与正常退出、OpenAPI 3.2.1 外部校验和生成客户端 HTTP 往返通过，bundle SHA-256 `db054d6a54c3f601270a46f311576d49afceec95e049c022dda0b54ef4e67cf8`。不替代新提交的 Linux/Windows 或统一候选性能验收。
+
+`d6fb588` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47952001232) 中三平台公开应用候选和 Linux Durable 均通过；公开依赖基线被新增测试夹具误改全局 `time.sleep` 拦截，Linux 的子进程内部等待误计为候选重试。`a976a93` 将替换限制在候选重试模块，保留同样的断言与生产门槛；本机 40 项通过，新一轮 Linux 尚待复验。
