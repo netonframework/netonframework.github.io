@@ -408,3 +408,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `0c18da6` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48167366961/job/147835738201) 已通过，日志确认 CALLBACK RESULT 追踪在切库和丢回执后实际通过。Linux ARM64 已发布依赖传输构建遇 Maven Central 429，签名候选取消，[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48167366961) 未通过；当前令牌无权重跑失败项。
 
 `c5e7972`（N12-05 HTTP 导出关联）：两台真实 Neton HTTP 监听器分别导出两条并发请求的完成事件。每条越过可信跳点后保留同一 trace ID，两端日志保留各自请求 ID；两条请求互不串线，未受信任的来路不能固定 trace，未转发 baggage 或 tracestate。使用已发布依赖的 macOS ARM64 原生测试程序（SHA-256 `281941771236ed7184265fc5513c315be8689a209a6dc61744cb9abe6e8cc38d`）实跑诊断与追踪 6 项通过。此项没有改入站鉴权、增加公开 API 或改变 Durable 账目；Durable 后台 span 导出与统一候选性能不在该用例覆盖内。
+
+`c5e7972` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48172987983) 和 [外部配置工作流](https://github.com/netonframework/neton/actions/runs/48172987846) 均通过，含 Linux Durable、Linux/Windows Core 和签名候选作业。该轮全绿不等同于 1.2.0 最终统一验收。
+
+`c484db0`（N12-05/DC-23/DC-30 RESULT 到路由导出）：真实 Neton HTTP 加独立 PostgreSQL 16，让原发送服务完成 RESULT 入站持久结算并导出路由事件，代理随后丢弃回执。回传服务切库并重启后用同一结果重投；两次导出具有原 trace ID 和各自不同的入站请求 ID，与两次出站 span 不混用。业务只生效一次。macOS ARM64 debug（SHA-256 `a80d4a00772c3c58ed34e34a27752c50eaf1cb6a27d587ee9dc79715a10e4f24`）通过全部 RESULT、CALLBACK 扇出及普通 Outbox 跨库回归。这证明后台持久关联能到达对端既有导出器；本机后台 attempt 的耗时、失败分类，以及新轮次 Linux 与统一性能仍未验收。
