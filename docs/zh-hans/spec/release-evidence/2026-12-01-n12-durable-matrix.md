@@ -314,3 +314,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `a8f4bb9` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48031180377) 汇总通过；[Linux Durable 实跑日志](https://github.com/netonframework/neton/actions/runs/48031180377/job/147356286148) 确认修复后的跨库场景、错配回执耗尽及 256 条待投容量均通过。
 
 `347c177`（DC-18/DC-23 V032 保留容量）：同一 macOS ARM64 debug 构建，真实 Neton HTTP 与两个独立 PostgreSQL 16。以同一作用域的 4096 条已确认占位记录单独打满保留上限，未确认数为零，仍不允许账本事务提交；原回执保持 202，发送端未收到终态，已有记录未被挤出。用 SQL 移除一条合成占位记录后自动恢复，原回执结算、业务一次落账，保留记录总数重新达到 4096。五个 RESULT 场景同轮通过。此处人为腾位仅用于隔离容量条件，不代表生产历史清理或可释放保留键；新用例 Linux、通用存储容量及统一候选待验。
+
+`347c177` 的 [Linux Durable 实跑](https://github.com/netonframework/neton/actions/runs/48036348432/job/147373983352) 确认两档容量都通过；[Linux 公开应用候选](https://github.com/netonframework/neton/actions/runs/48036348432/job/147384325614) 留存日志显示 KSP 插件解析两次遇到 Maven Central 429，最后一次仍未解析到插件，Backend 汇总未通过。
+
+`06c7e44`（DC-18/DC-23、N12-05 RESULT 处置提示）：复用 worker 观察回调，在耗尽或发送期限到期的 `NEEDS_ATTENTION` 变更提交后提示，不把通知当成持久证据，不向回调提供业务数据。真实 Neton HTTP 与独立 PostgreSQL 16 验证错配回执耗尽和带过期租约的截止扫描各提示一次；再次启动不重发、不再提示，原回执仍可查且业务一次落账。同库重启、跨库及两档容量回归同轮通过。macOS ARM64 debug（SHA-256 `7e0703b82e56a9fc9119ff6d3904f2d2ce7401904efa0ca0b5199d58adac26c8`）使用发布版传输依赖链接；Linux 与统一候选待验。不承诺进程在提交和回调之间退出时通知必达，运维仍须以持久状态为准。
