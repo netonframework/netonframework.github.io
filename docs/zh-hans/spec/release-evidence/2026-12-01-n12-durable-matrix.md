@@ -342,3 +342,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `47c25e9` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48067123834/job/147479951129) 通过，发布依赖基线下载遇 HTTP 429，Backend 汇总未通过。
 
 `19b67b2`（DC-30 COMMAND/QUERY 单次传输）：两个真实 Neton 服务和独立 PostgreSQL 16。专用命令作用域验证认证、kind/replyMode、操作、载荷摘要及业务校验，错输入不接收；首次提交 RECEIVED 后丢回执，重投时错配回执，两次调用保持未知。查询在执行前为 202；接收方重启后返回同一回执的 200 终态，三次投递字节一致，账本只执行一次。macOS ARM64 debug（SHA-256 `f03da4047bcc84c9abbd80ce046d237ff543018ee1d538317b92e8a9fe6980e8`）通过该用例和六组 RESULT 回归；已纳入 Linux Durable，尚未实跑。不包含发送端自动入队/领取、CALLBACK 或通用扇出调度，DC-30 仍为部分。
+
+`19b67b2` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48073140755) 汇总通过；[Linux Durable](https://github.com/netonframework/neton/actions/runs/48073140755/job/147501010819) 日志已确认 QUERY 命令用例实跑通过。
+
+`4fc6d3f`（DC-30 V034 发送端原子持久入队）：真实 Neton HTTP 和 PostgreSQL 16 在第二个目标写入前注入失败，独立连接确认提交键、结果计划、两条 wire 均未留下。解除故障后原键入队成功，重启后交换目标输入顺序也返回原操作 ID，异参冲突、无 EVENT/NONE Outbox 行。macOS ARM64 debug（SHA-256 `d9c3a1e5f2906bd17a52287b6d02488f57f92415f9b0e646626f2854402a6451`）通过 QUERY 传输、入队以及旧发送侧对账与跨库回归。V034 新 wire 的跨库实跑、自动领取/重投和统一候选待验；不把已入队作为网络确认。
