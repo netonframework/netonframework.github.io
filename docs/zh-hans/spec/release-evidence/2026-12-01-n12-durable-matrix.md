@@ -318,3 +318,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `347c177` 的 [Linux Durable 实跑](https://github.com/netonframework/neton/actions/runs/48036348432/job/147373983352) 确认两档容量都通过；[Linux 公开应用候选](https://github.com/netonframework/neton/actions/runs/48036348432/job/147384325614) 留存日志显示 KSP 插件解析两次遇到 Maven Central 429，最后一次仍未解析到插件，Backend 汇总未通过。
 
 `06c7e44`（DC-18/DC-23、N12-05 RESULT 处置提示）：复用 worker 观察回调，在耗尽或发送期限到期的 `NEEDS_ATTENTION` 变更提交后提示，不把通知当成持久证据，不向回调提供业务数据。真实 Neton HTTP 与独立 PostgreSQL 16 验证错配回执耗尽和带过期租约的截止扫描各提示一次；再次启动不重发、不再提示，原回执仍可查且业务一次落账。同库重启、跨库及两档容量回归同轮通过。macOS ARM64 debug（SHA-256 `7e0703b82e56a9fc9119ff6d3904f2d2ce7401904efa0ca0b5199d58adac26c8`）使用发布版传输依赖链接；Linux 与统一候选待验。不承诺进程在提交和回调之间退出时通知必达，运维仍须以持久状态为准。
+
+`06c7e44` 的 [Linux Durable 实跑](https://github.com/netonframework/neton/actions/runs/48041836964/job/147392860085) 日志已确认错配回执耗尽和截止扫描用例均通过。
+
+`3c14a5a`（DC-23/DC-29、N12-05 RESULT 处置查证）：PostgreSQL RESULT 存储增加作用域内的只读状态查询，宿主负责鉴权并选定 writer。真实 Neton HTTP 使用与消息接收独立的运维凭据，验证接收凭据被拒且响应只有状态、次数和发送期限；原回执在重启后可查 `NEEDS_ATTENTION`，冻结源和待机目标返回未知（503），目标激活后可按原回执查 `CONFIRMED`，源再次启动仍不成为权威。macOS ARM64 debug（SHA-256 `7738b2676b47a8e566e02705b1d25ad0764c43b433f23ab97e13bff7e676e85c`）六组回归通过；不包含通用管理 HTTP 路由、自动权威路由或人工重投。Linux 与统一候选待验。
