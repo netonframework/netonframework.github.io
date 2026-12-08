@@ -338,3 +338,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `0205675` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48061445065/job/147460261747) 已在日志中确认同一跨版本用例实跑通过。[Redis](https://github.com/netonframework/neton/actions/runs/48061445065/job/147460261790) 和 [Linux reference](https://github.com/netonframework/neton/actions/runs/48061445065/job/147460261696) 分别因 Redis 驱动、已发布 io/http/tls 依赖遇 Maven Central 429 未完成，Backend 汇总未通过。
 
 `47c25e9`（N12-05、DC-18/DC-23 RESULT 积压观察）：授权宿主可用 `summary()` 从单一已提交快照查询作用域内 PENDING、LEASED、CONFIRMED、NEEDS_ATTENTION 数量，不暴露载荷或租约身份。真实 Neton HTTP/PostgreSQL 验证独立运维鉴权、冻结源/待机目标返回 503，以及在途、末次失败、两档满额和恢复后的计数。macOS ARM64 debug（SHA-256 `b0478d16642bdd3024d894162bff0977806fcaa33b0559bf756d22e387883214`）六组回归通过。计数是持久状态，不表示租约仍有效；不包含默认指标导出、积压年龄或通用 Saga 仪表。Linux 与统一候选待验。
+
+`47c25e9` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48067123834/job/147479951129) 通过，发布依赖基线下载遇 HTTP 429，Backend 汇总未通过。
+
+`19b67b2`（DC-30 COMMAND/QUERY 单次传输）：两个真实 Neton 服务和独立 PostgreSQL 16。专用命令作用域验证认证、kind/replyMode、操作、载荷摘要及业务校验，错输入不接收；首次提交 RECEIVED 后丢回执，重投时错配回执，两次调用保持未知。查询在执行前为 202；接收方重启后返回同一回执的 200 终态，三次投递字节一致，账本只执行一次。macOS ARM64 debug（SHA-256 `f03da4047bcc84c9abbd80ce046d237ff543018ee1d538317b92e8a9fe6980e8`）通过该用例和六组 RESULT 回归；已纳入 Linux Durable，尚未实跑。不包含发送端自动入队/领取、CALLBACK 或通用扇出调度，DC-30 仍为部分。
