@@ -322,3 +322,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `06c7e44` 的 [Linux Durable 实跑](https://github.com/netonframework/neton/actions/runs/48041836964/job/147392860085) 日志已确认错配回执耗尽和截止扫描用例均通过。
 
 `3c14a5a`（DC-23/DC-29、N12-05 RESULT 处置查证）：PostgreSQL RESULT 存储增加作用域内的只读状态查询，宿主负责鉴权并选定 writer。真实 Neton HTTP 使用与消息接收独立的运维凭据，验证接收凭据被拒且响应只有状态、次数和发送期限；原回执在重启后可查 `NEEDS_ATTENTION`，冻结源和待机目标返回未知（503），目标激活后可按原回执查 `CONFIRMED`，源再次启动仍不成为权威。macOS ARM64 debug（SHA-256 `7738b2676b47a8e566e02705b1d25ad0764c43b433f23ab97e13bff7e676e85c`）六组回归通过；不包含通用管理 HTTP 路由、自动权威路由或人工重投。Linux 与统一候选待验。
+
+`3c14a5a` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48046777849/job/147409870423) 含六组 RESULT 回归并已通过。Backend 汇总未通过：[Linux KSP](https://github.com/netonframework/neton/actions/runs/48046777849/job/147409870308) 依赖解析收到 Maven Central 429；[公布依赖的 Linux 传输测试](https://github.com/netonframework/neton/actions/runs/48046777849/job/147409870556) 的 HTTP 准入测试在客户端读完响应、服务端尚未归还许可时就发出下一请求。夹具修复 `6268aa2` 保留满额 503 和恢复成功断言，只增加以服务端许可计数为依据的有界同步；真实 TCP 专项在 macOS ARM64 通过，Linux 待复跑。
+
+`6642286`（DC-29 RESULT 权威查询）：复用 `InboxAuthorityRead`，先核对部署绑定的源退休和目标激活证明，读取时在目标数据库再次验证 fence。真实跨库 RESULT 夹具确认冻结/待机及缺退休证明时均返回 `Unknown`；激活后用原回执查到原投递状态，只有权威目标查无记录才返回 `NotFound`。无源端回退或读触发重投。macOS ARM64 debug（SHA-256 `1bc03552d34c0075f578aa17eb524a1269c541dcc828a04fa14b5849ab39e6ef`）六组真实 Neton HTTP/PostgreSQL RESULT 回归通过；仅覆盖固定计划的 Inbox/RESULT 路由，不代表任意 Durable 类型或统一候选通过。
