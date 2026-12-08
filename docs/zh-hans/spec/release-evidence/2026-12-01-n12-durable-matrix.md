@@ -250,3 +250,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `e90f190` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47964278641) 汇总已通过，含签名候选、Windows 参考应用、Linux x64 KSP 及 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47964278641/job/147134161519)。Linux 日志确认跨截止领取、三条到期对账、备份封存、容量预留和持久投递追踪实际通过；不等于 1.2.0 的统一签名候选验收。
 
 `7669a9f`（DC-21 并发对账）：真实 `pg_dump` / `pg_restore`、隔离 PostgreSQL 16 和两个真实 Neton 恢复实例。HTTP 屏障保证两实例均已读到待对账操作，并获得独立接收方的同一原回执，才同时释放响应。仅一个返回 `APPLIED`、另一返回 `ALREADY_APPLIED`；重启后仍查回原回执，恢复库保持封存和零投递，接收方业务仅生效一次。复用 `e90f190` 的 macOS ARM64 debug 二进制连续两次通过整组恢复用例；本提交 Linux 待确认，不提升矩阵状态。
+
+`7669a9f` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47968157640/job/147147096912) 已实际通过双实例并发对账。签名候选与 Windows 参考应用通过；Linux ARM64 KSP 在 Native 依赖解析中遇 Maven Central 429，原生执行因此跳过，Backend 汇总失败。当前凭据不能重跑失败任务。
+
+`1595f91`（DC-21 运维误调用）：在隔离 PostgreSQL 16 上不带事务和命令行停错参数误运行封存脚本，旧版在 `LOCK TABLE` 失败后仍更换原触发器（OID 改变）；新版立即非零退出，原触发器、代次及证据均保留。正常恢复仍必须从归档开始使用同一事务及命令行停错参数。复用 `e90f190` 的 macOS ARM64 debug 二进制通过真实 Neton HTTP 的备份恢复、容量预留和持久投递追踪三组；本提交 Linux 待确认，不提升矩阵状态。
