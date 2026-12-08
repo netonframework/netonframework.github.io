@@ -412,3 +412,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `c5e7972` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48172987983) 和 [外部配置工作流](https://github.com/netonframework/neton/actions/runs/48172987846) 均通过，含 Linux Durable、Linux/Windows Core 和签名候选作业。该轮全绿不等同于 1.2.0 最终统一验收。
 
 `c484db0`（N12-05/DC-23/DC-30 RESULT 到路由导出）：真实 Neton HTTP 加独立 PostgreSQL 16，让原发送服务完成 RESULT 入站持久结算并导出路由事件，代理随后丢弃回执。回传服务切库并重启后用同一结果重投；两次导出具有原 trace ID 和各自不同的入站请求 ID，与两次出站 span 不混用。业务只生效一次。macOS ARM64 debug（SHA-256 `a80d4a00772c3c58ed34e34a27752c50eaf1cb6a27d587ee9dc79715a10e4f24`）通过全部 RESULT、CALLBACK 扇出及普通 Outbox 跨库回归。这证明后台持久关联能到达对端既有导出器；本机后台 attempt 的耗时、失败分类，以及新轮次 Linux 与统一性能仍未验收。
+
+`c484db0` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48178415279) 中签名候选及公开应用作业通过；Linux Durable 三次遇 Maven Central 429，没有执行用例，两个 Linux KSP 作业在 clean 构建阶段失败，汇总未通过，当前令牌无权重跑。
+
+`9698c12`（N12-05 后台尝试日志关联）：EVENT、COMMAND 和 RESULT 的已追踪 HTTP 尝试复用 Neton `LogContext`，仅在此次尝试作用域放入 trace/span，不沿用用户身份，不改变传播开关。真实 Neton HTTP 和独立 PostgreSQL 16 实测：RESULT 回执丢失并切库重启后，两次出站日志上下文各自匹配实际网络 span；EVENT 在禁用传播时仍具备本地关联。macOS ARM64 debug（SHA-256 `4d431f7661716cb60471d6994517ecc0eb1ed6037423382fe999ae38b043d06e`）通过 RESULT、EVENT 持久追踪及 CALLBACK 扇出/切库。此增量不证明后台耗时或失败分类已导出，也不替代新轮 Linux 及统一验收。
