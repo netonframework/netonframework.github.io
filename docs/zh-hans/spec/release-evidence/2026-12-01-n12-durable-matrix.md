@@ -326,3 +326,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `3c14a5a` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48046777849/job/147409870423) 含六组 RESULT 回归并已通过。Backend 汇总未通过：[Linux KSP](https://github.com/netonframework/neton/actions/runs/48046777849/job/147409870308) 依赖解析收到 Maven Central 429；[公布依赖的 Linux 传输测试](https://github.com/netonframework/neton/actions/runs/48046777849/job/147409870556) 的 HTTP 准入测试在客户端读完响应、服务端尚未归还许可时就发出下一请求。夹具修复 `6268aa2` 保留满额 503 和恢复成功断言，只增加以服务端许可计数为依据的有界同步；真实 TCP 专项在 macOS ARM64 通过，Linux 待复跑。
 
 `6642286`（DC-29 RESULT 权威查询）：复用 `InboxAuthorityRead`，先核对部署绑定的源退休和目标激活证明，读取时在目标数据库再次验证 fence。真实跨库 RESULT 夹具确认冻结/待机及缺退休证明时均返回 `Unknown`；激活后用原回执查到原投递状态，只有权威目标查无记录才返回 `NotFound`。无源端回退或读触发重投。macOS ARM64 debug（SHA-256 `1bc03552d34c0075f578aa17eb524a1269c541dcc828a04fa14b5849ab39e6ef`）六组真实 Neton HTTP/PostgreSQL RESULT 回归通过；仅覆盖固定计划的 Inbox/RESULT 路由，不代表任意 Durable 类型或统一候选通过。
+
+`6642286` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48051829639/job/147427232282) 和 [Linux 传输测试](https://github.com/netonframework/neton/actions/runs/48051829639/job/147427232371) 都实跑通过；macOS 公开应用候选被取消，Backend 汇总未通过。
+
+`1d07275`（DC-18/DC-23 RESULT 持久失败分类）：V033 将未确认、次数耗尽和截止到期分类与投递状态同事务持久化；精确确认时清除。真实 Neton HTTP/PostgreSQL 16 验证耗尽和过期重启后用原回执查到不同原因，已知分类随 Inbox 批次复制，目标重新发送同一 RESULT 并确认一次。未分类的旧记录不补造原因。macOS ARM64 debug（SHA-256 `882d56e30e3c580333c43a225dec7e1847b05159141852a0001c855ffc780de6`）六组 RESULT 以及仅安装 V032 的 Inbox 迁移和联合激活回归通过。升级须先停止旧 RESULT worker、完成在途迁移，两侧应用 V033 后再启用新 worker；本轮 Linux 与统一候选待验。
