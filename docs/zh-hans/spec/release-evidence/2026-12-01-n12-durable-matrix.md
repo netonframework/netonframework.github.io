@@ -306,3 +306,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `aedead2` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48021479014/job/147323371175) 日志已核对，跨库回传和错配回执耗尽均实跑通过。[Linux x64 KSP](https://github.com/netonframework/neton/actions/runs/48021479014/job/147323371338) 的留存 `clean.log` 证实下载 `kotlin-scripting-compiler-embeddable:2.4.21` 时收到 Maven Central 429，增量验收未完成，Backend 汇总未通过。
 
 `e23c647`（DC-18/DC-23 V032 待投容量）：同一 macOS ARM64 debug 构建，真实 Neton HTTP 与两个独立 PostgreSQL 16。预占同一作用域 256 个未确认名额，独立连接通过非事务序列确认 worker 已执行账本 SQL，账本仍未提交，HTTP 重查仍返回原 202 和同一回执，发送端无终态。释放一个测试名额后无需重投入站即可按原回执自动恢复，发送端收到并持久确认，业务仅生效一次。同轮复跑同库、跨库及错配耗尽测试通过。仅覆盖 256 条未确认记录的上限；4096 条保留记录上限、通用恢复容量和统一候选仍待验。
+
+`e23c647` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48026048262/job/147338849036) 在容量用例之前失败：用于验证冻结拒绝的待机探测进程仍在后台轮询，迁移新控制进程争用非阻塞排他 Inbox gate，返回 `InboxUnavailable`。该轮未执行 Linux 满载用例，Backend 汇总未通过。
+
+`a8f4bb9` 调整故障夹具，不改变生产锁或断言。先用真实服务验证冻结的源和待机目标拒绝请求，再退出探测进程并由独立 PostgreSQL 连接见证各库探测连接全部排空；新控制进程按原计划退休源、激活目标。随后重启两侧，仍验证源拒写、目标交付同一 RESULT 且业务不重复。相同 macOS ARM64 debug 构建的四个 RESULT 场景均通过，另在独立 PostgreSQL 16 上额外复跑四次跨库场景均通过。修复后 Linux 尚待复验。
