@@ -370,3 +370,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `9971b01` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48108784697/job/147627749128) 已实跑通过活跃查证跨库用例，这不代表 Backend 汇总全绿。
 
 `fb28499`（DC-26/DC-30 QUERY 证据一致性）：真实 Neton HTTP 与 PostgreSQL 16 对同一已交接操作，使主动查证与已认证推送都送入错配回执，均未写入终态；恢复原回执后正常结算。另在 worker 停止期间先录入独立的可信终态，重启后该命令不被领取，同批对照命令仍自动发送并结算。macOS ARM64 debug（SHA-256 `a2fe01effae152cd7e5e78086e2660aa13d2aead6ef5c403824f505b5f2742c7`）通过 QUERY、活跃查证跨库以及旧 sender RESULT 回归。此验收不等于 `COMMAND/CALLBACK` 的发送绑定已完成，新用例 Linux 与统一候选待验。
+
+`fb28499` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48114771212) 汇总通过；[Linux Durable](https://github.com/netonframework/neton/actions/runs/48114771212/job/147649088679) 实跑了证据绑定和活跃查证排空。
+
+`4dd7927`（DC-23/DC-30 COMMAND/CALLBACK 接收闭环）：真实 Neton HTTP 与独立 PostgreSQL 16。命令只能引用预先注册并与作用域和调用绑定的发送方操作，不能指定回调地址；错操作/调用被拒且无 Inbox 记录。合法命令的本地业务与 V032 回传意图一起提交；发送方落库后丢掉回传确认，重启接收端后重投相同 RESULT，匹配确认后停止，原命令重投只返回同一回执，账目一次生效。macOS ARM64 debug（SHA-256 `5681b920a4b6b5dbd0d249cc62859da343fce4244420705759af4babb71312c3`）通过 CALLBACK、六组 RESULT 和 QUERY 回归。发送侧 CALLBACK 自动入队/派发与固定绑定的跨库接续仍未实测，Linux 和统一候选待验。
