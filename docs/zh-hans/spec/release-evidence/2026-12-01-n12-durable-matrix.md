@@ -278,3 +278,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `cd1c65b` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47991903280/job/147225909294) 已通过既有 HTTP/PostgreSQL 门槛，不含 MinIO 专项。Linux x64 参考构建和 Linux ARM64 KSP 下载遇 Maven Central 429，Backend 汇总失败；当前凭据不能重跑。
 
 `9bd0d02`（DC-30 发送侧推送验收）：真实 Neton HTTP 和独立 PostgreSQL 16。使用两个独立接收方凭据，拒绝越目标、管理凭据、非终态，以及与原终态内容不符的回传；用 PostgreSQL 行锁确认证据推送和主动查询同时等待，同一终态仅一笔落库。冻结源拒绝回传，新库按原操作接续，重启后返回已结算。复用发布版依赖链接的 macOS ARM64 debug（SHA-256 `60da7ed5c3149d6797f8bc0d82ea8e9ff90dbaea05220f386f49256b9ff0b491`）连续两次通过推送与查询接续，扇出重投和普通跨库复制回归通过。Linux 待确认；不宣称实现了接收方自动推送或请求型命令自动派发。
+
+`9bd0d02` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47995955264) 汇总通过；[Linux Durable](https://github.com/netonframework/neton/actions/runs/47995955264/job/147239228514) 日志确认目标鉴权、推送与查询竞争、冻结后接续实际通过。
+
+`4558092`（DC-23/DC-30 同事务回传意图）：Async Inbox 可选择把原终态回执交给同事务的本地持久队列。真实 Neton HTTP 与 PostgreSQL 16 在成功和确定拒绝两条路径分别扣住意图写入并强杀进程；成功的业务写入在强杀后回滚，拒绝的业务写入始终未提交，两者原回执重启后各只产生一个意图。意图写入不延长别名与终态索引更新的等待；未提交期间别名仍获原 `RECEIVED` 语义，且不产生额外意图。macOS ARM64 debug（SHA-256 `e12eac46193203ac926c76ff3ecf1e7571ca98118180ff6b90cbf62f77360188`）通过成功/拒绝、推送竞争及 Inbox 迁移回归。本轮只验收接收端持久意图，队列容量策略、自动 HTTP 派发、匹配确认和迁移其重投状态仍须实现和实测。
