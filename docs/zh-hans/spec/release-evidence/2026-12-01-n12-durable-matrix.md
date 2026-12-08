@@ -266,3 +266,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `a0e7781` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47980330477) 汇总通过，[Linux Durable](https://github.com/netonframework/neton/actions/runs/47980330477/job/147187811716) 日志确认 DC-30 发送侧结果接续及扇出持久追踪实跑通过。
 
 `cf775ae`（DC-41 专用托管载荷子场景）：源端退役、同计划持久排空凭证及独立外部隔离证明是目标专用激活入口的前置条件；V031 不占用 DC-30 的 V030。真实 Neton HTTP、独立 PostgreSQL 16 和 MinIO 验证：reader 仍持有租约记录时即使轮询显示 `QUIESCENT` 也不能封存，释放后同计划凭证耐重启，外部证明缺失时专用及通用激活均拒绝。macOS ARM64 debug（SHA-256 `3bf010c67ca081516191d3c7f7c43200a2d64ef57cc2f34ca1bd218191fbb52b`）还通过载荷收尾、外部载荷接管和 DC-30 结果接续。未实测实际撤销外部凭据后允许激活，也未覆盖与任意业务写入和迟到结果的联合正向验收；DC-41 仍为部分。
+
+`cf775ae` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47984114689/job/147200226663) 已通过既有 HTTP/PostgreSQL 门槛，未执行 MinIO 专项。Linux x64 Core 和已发布依赖的传输构建遇 Maven Central 429，Backend 汇总失败；当前凭据不能重跑。
+
+`193fe6a`（DC-41 专用托管载荷正向激活）：在隔离 MinIO 上先完成已准入操作、有界排空并保存源端封存；正常关闭旧源存储进程，使用同数据目录和新凭据重新启动。独立 HTTP 验证端核对原迁移计划与租户、旧凭据的实际 PUT 被拒为 `InvalidAccessKeyId`、新凭据可见原对象；证明缺失时仍不开放。目标预提交故障无业务行或激活回执，重试只激活一次，重启且不再提供证明后同计划取回原回执，源保持退休。macOS ARM64 debug（SHA-256 `64f41b1bf858c3f2677ae6bd0edf453cabfb6a4a8cca08faf7be1fecaa22ebf3`）通过联合排空、载荷收尾和外部对象接管。该验收只证明专用 MinIO 凭据轮换，不承诺一般 S3/IAM 撤销，也未覆盖任意业务写入与迟到结果同时排空；DC-41 仍为部分。
