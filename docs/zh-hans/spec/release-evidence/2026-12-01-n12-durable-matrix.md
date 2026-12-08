@@ -33,7 +33,7 @@
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
 | DC-28 | 部分 | MinIO 强杀后只回收过期 reader；双实例验证定时器归档与触发两种顺序，旧身份保留。单目标 Outbox 清理前强杀整笔回滚，重试后只去除已确认载荷、保留原键、摘要、回执及待对账载荷；压缩标记随批次复制。通用活动 Saga 和去重身份归档仍待验。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
-| DC-30 | 部分 | 两个真实 Async Inbox 消费者各有独立回执；后接收的消费者先失败，不影响另一目标成功。发送侧固定目标，查询与认证推送共用终态结算，已验乱序、重复、错配、重启和原计划跨库接续。`EVENT/NONE` 不等待业务结果；V032 自动回传在跨库后已用真实 HTTP 验证。请求型命令自动投递仍未完成。 |
+| DC-30 | 部分 | 两个真实 Async Inbox 消费者各有独立回执；后接收的消费者先失败，不影响另一目标成功。发送侧固定目标，查询与认证推送共用终态结算；`EVENT/NONE` 不等待业务结果。V032 自动回传及 `COMMAND/QUERY` 自动交接、查询结算、跨库接续已有实测。`COMMAND/CALLBACK` 全链路及同一候选验收未完成。 |
 | DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 验证取消丢响应后的原回执查证。补偿恢复可只读查证已接受与确定拒绝的原决定，重复或异参不重执行，重启和跨库后仍可查。未知命令、失权源端和无权限请求不伪造业务决定。任意 Saga 流程恢复仍未覆盖。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
@@ -366,3 +366,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `7e3780b` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48102433660/job/147605073440) 已实跑自动结算；[Linux reference](https://github.com/netonframework/neton/actions/runs/48102433660/job/147605073224) 留存日志显示下载发布版 OpenSSL 连续遇 Maven Central 429，不能计为发布门槛通过。
 
 `9971b01`（DC-05/DC-26/DC-41 V035 活跃查证跨库）：真实 Neton HTTP、PostgreSQL 16 源/目标 writer 与独立收件库。受控代理在活跃查证租约内扣住正确终态，第一次冻结返回 false；数据库推进排空截止后才冻结，清除 token 但保留交接和回执。释放原 worker 的迟到响应后，原计划复制、核验并激活目标；目标按原回执只查证和结算，原命令没有额外重发、业务一次落账，源始终关闭且终态未写入。相同 macOS ARM64 debug 构建四组 QUERY 用例通过；新用例 Linux、通用 Saga/对象联合屏障与统一候选仍待验。
+
+`9971b01` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48108784697/job/147627749128) 已实跑通过活跃查证跨库用例，这不代表 Backend 汇总全绿。
+
+`fb28499`（DC-26/DC-30 QUERY 证据一致性）：真实 Neton HTTP 与 PostgreSQL 16 对同一已交接操作，使主动查证与已认证推送都送入错配回执，均未写入终态；恢复原回执后正常结算。另在 worker 停止期间先录入独立的可信终态，重启后该命令不被领取，同批对照命令仍自动发送并结算。macOS ARM64 debug（SHA-256 `a2fe01effae152cd7e5e78086e2660aa13d2aead6ef5c403824f505b5f2742c7`）通过 QUERY、活跃查证跨库以及旧 sender RESULT 回归。此验收不等于 `COMMAND/CALLBACK` 的发送绑定已完成，新用例 Linux 与统一候选待验。
