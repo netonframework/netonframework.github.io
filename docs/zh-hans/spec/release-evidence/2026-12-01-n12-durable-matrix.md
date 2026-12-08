@@ -390,3 +390,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `eade86a` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48138281228/job/147732594969) 已实跑 CALLBACK 接收端跨库；[Linux Core](https://github.com/netonframework/neton/actions/runs/48138281228/job/147732595027) 序列化依赖下载三次返回 Maven Central 429，不能计为整轮通过。
 
 `7530d15`（DC-30/DC-41 CALLBACK 发送方跨库）：真实 Neton HTTP 与三套 PostgreSQL 16。接收方已提交第一条命令回执时扣住响应，源活跃发送租约阻止冻结；推进原排空截止后冻结，迟到回执未使源重新打开或保存终态。目标验证并激活原计划，重发逐字节相同的命令，取得同一回执，原操作提交重试仍返回同一 ID；恢复可信回传后只在目标结算，接收方账目只写一次。相同 macOS ARM64 debug 构建通过双目标、发送端跨库及 QUERY 回归。DC-30 记为本机通过；新场景 Linux、收发联合迁移与其它 DC-41 通用范围、统一候选仍待验。
+
+`7530d15` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48144155562/job/147753461283) 已实跑 CALLBACK 发送端跨库；[Linux Core](https://github.com/netonframework/neton/actions/runs/48144155562/job/147753461128) 解析序列化依赖连续遇 Maven Central 429，Backend 汇总未通过。
+
+`98451d7`（N12-05/DC-30 V036 命令投递追踪）：收件方和跨库前后的发送方使用真实 Neton HTTP 与独立 PostgreSQL 16。CALLBACK 两次网络尝试跨 writer 切换保留同一 trace ID，各有不同 span，原操作父 span 不被新 trace 的幂等重试覆盖；无 baggage/tracestate，原信封、回执、业务结果均不变。macOS ARM64 debug（SHA-256 `3a6e29bd9182cecfbfc8d18681c968477340cd024ea2d5cbbcd0e59c8cbd48e7`）通过双目标、发送端跨库、单目标回传及 QUERY 全套。V036 覆盖发送方命令交接和查证的上下文传递；接收端 RESULT worker 追踪、导出器与统一候选仍待验，新 worker 启动前需应用 V036。
