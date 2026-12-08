@@ -33,7 +33,7 @@
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
 | DC-28 | 部分 | MinIO 强杀后只回收过期 reader；双实例验证定时器归档与触发两种顺序，旧身份保留。单目标 Outbox 清理前强杀整笔回滚，重试后只去除已确认载荷、保留原键、摘要、回执及待对账载荷；压缩标记随批次复制。通用活动 Saga 和去重身份归档仍待验。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
-| DC-30 | 部分 | 两个真实 Async Inbox 消费者各有独立回执；后接收的消费者先失败，不影响另一目标成功。发送侧固定目标，查询与认证推送共用终态结算；`EVENT/NONE` 不等待业务结果。V032 自动回传及 `COMMAND/QUERY` 自动交接、查询结算、跨库接续已有实测。`COMMAND/CALLBACK` 单目标自动派发/回传已实测；多目标联合故障、CALLBACK 跨库及统一候选仍待验。 |
+| DC-30 | 部分 | 两个真实 Async Inbox 消费者各有独立回执；发送侧固定目标，查询与认证推送共用终态结算；`EVENT/NONE` 不等待业务结果。V032 自动回传及 `COMMAND/QUERY` 自动交接、查询结算、跨库接续已有实测。`COMMAND/CALLBACK` 已验两个目标的独立派发、成功与明确拒绝、错凭据、乱序与原回传重投；CALLBACK 跨库及统一候选仍待验。 |
 | DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 验证取消丢响应后的原回执查证。补偿恢复可只读查证已接受与确定拒绝的原决定，重复或异参不重执行，重启和跨库后仍可查。未知命令、失权源端和无权限请求不伪造业务决定。任意 Saga 流程恢复仍未覆盖。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。通用 owner 绑定及跨平台门槛仍未验收。 |
@@ -378,3 +378,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `4dd7927` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48121105983/job/147671603498) 已实跑 CALLBACK 接收回传；发布依赖基线遇 HTTP 429，Backend 汇总未通过。
 
 `539f13d`（DC-23/DC-30 CALLBACK 自动派发）：真实 Neton HTTP、独立 PostgreSQL 16，发送方先注册并为收件方配好可信绑定，再按原操作 ID 完整入队。相同信封幂等，改载荷被拒；真实 worker 发给接收方，不用客户端代发。接收方提交后，发送方已记原终态但回传确认被丢弃；重启后按原报文续跑，业务一次生效。未配置查证的对端不占查证租约。macOS ARM64 debug（SHA-256 `e364b8906cccd90007f0f8cb6490fa01cc01a52d1db24056277e878cda2f5070`）通过该用例及 QUERY、发送侧结算/跨库回归；CALLBACK 跨库、多目标联合故障、Linux 和统一候选待验。
+
+`539f13d` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48126731238/job/147691643543) 通过；[签名候选](https://github.com/netonframework/neton/actions/runs/48126731238/job/147691643995) 留存日志确认 Kotlin Gradle 插件 BOM 解析三次遇 Maven Central 429，Backend 汇总未通过。
+
+`da9138d`（DC-23/DC-30 CALLBACK 多目标与明确拒绝）：回调收件 worker 可使用受限拒绝租约；本地业务失败回滚后，将明确拒绝与 V032 回传意图一起提交。真实 Neton HTTP 和三套独立 PostgreSQL 16 验证同一调用的两目标各自领取和回传；扣住 audit 的正当 FAILED 时 ledger 先结算 SUCCEEDED，ledger 凭据不能替 audit 提交。audit 的回执确认丢失后强杀重启，按原回传字节获确认；ledger 只回传一次，两目标回执不同，audit 账目不变，ledger 一次落账。macOS ARM64 debug（SHA-256 `f6a884a6b2214b3f6b0c5fc9973affe0825224e1cea75985726c40a205856406`）多目标、单目标 CALLBACK 和 QUERY 回归通过，已接入 Linux Durable，尚待该 runner 与统一候选验证。
