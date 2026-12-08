@@ -398,3 +398,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `98451d7` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48150269126/job/147775190690) 中 CALLBACK 跨库追踪实跑通过，但随后 EVENT 跨库回归失败：扩大了测试夹具的 HTTP 追踪安装条件，普通 EVENT 被意外加上 traceparent；整个作业及 Backend 汇总未通过。
 
 `49dfa4a` 将测试夹具安装限定在原扇出追踪场景和明确配置命令对端的场景，不动生产协议和断言。macOS ARM64 debug（SHA-256 `b2f2a970b14584737dcea63ed26cd88af283ad29bc843898eaaab864fdc2d4f8`）使用真实 Neton HTTP/PostgreSQL 16 复跑普通 EVENT 跨库（两个无追踪请求仍不带头）、带追踪 CALLBACK 跨库、双目标 CALLBACK 及 QUERY 传输/重投/排空，全部通过；修复后 Linux 待复验。
+
+`49dfa4a` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48155874470/job/147794934062) 已复验通过，日志实际执行了普通 Outbox 跨库和 CALLBACK 发送方跨库。Linux x64 Core 和公开应用候选构建均耗尽 Maven Central 限流重试，[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48155874470) 未通过。
+
+`c3277ca`（N12-05/DC-23/DC-30 V037 接收端 RESULT 追踪）：真实 Neton HTTP、独立 PostgreSQL 16。首次接受的 CALLBACK 在 canonical Inbox 持久保存接收 span；接收方提交后丢失 RESULT 回执，重启并切库后按原结果重投，两次 HTTP 尝试沿用发送方 trace ID、使用不同 span，无 baggage/tracestate，业务仅生效一次。目标缺 V037 时迁移批次没有提交；补迁移后按原计划恢复。macOS ARM64 debug（SHA-256 `a3aaf67d4cc43adcc4d4dfbf9f01efb9eeb6410b51bdcb5f1cc023be47ac67c4`）通过 RESULT、CALLBACK 扇出和 Inbox 迁移回归，含普通 RESULT 不带 traceparent。Linux、导出器端到端及统一候选仍待验，不提升矩阵整行状态。
