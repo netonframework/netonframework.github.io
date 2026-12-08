@@ -334,3 +334,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `1d07275` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48056672869/job/147443859545) 通过；[Redis](https://github.com/netonframework/neton/actions/runs/48056672869/job/147443859657) 依赖 `rethis:0.4.5` 连续三次返回 Maven Central 429，尚未执行 Redis 合约测试，Backend 汇总未通过。
 
 `0205675`（DC-27/DC-50 RESULT 跨版本故障验收）：源 V033、目标 V032 时，带失败分类的同一批次由新控制器拒绝。独立 PostgreSQL 连接核对目标 Inbox、RESULT、批次回执均为空，游标和 manifest 版本保持 0，未核验，两侧保持关闭。目标应用 V033 后，新控制进程沿用原计划及批次，保留分类，激活后通过真实 Neton HTTP 重投完全相同的 RESULT；源仍拒写，业务只生效一次。同一 macOS ARM64 debug 构建六组回归通过，Linux 与统一候选待验。
+
+`0205675` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48061445065/job/147460261747) 已在日志中确认同一跨版本用例实跑通过。[Redis](https://github.com/netonframework/neton/actions/runs/48061445065/job/147460261790) 和 [Linux reference](https://github.com/netonframework/neton/actions/runs/48061445065/job/147460261696) 分别因 Redis 驱动、已发布 io/http/tls 依赖遇 Maven Central 429 未完成，Backend 汇总未通过。
+
+`47c25e9`（N12-05、DC-18/DC-23 RESULT 积压观察）：授权宿主可用 `summary()` 从单一已提交快照查询作用域内 PENDING、LEASED、CONFIRMED、NEEDS_ATTENTION 数量，不暴露载荷或租约身份。真实 Neton HTTP/PostgreSQL 验证独立运维鉴权、冻结源/待机目标返回 503，以及在途、末次失败、两档满额和恢复后的计数。macOS ARM64 debug（SHA-256 `b0478d16642bdd3024d894162bff0977806fcaa33b0559bf756d22e387883214`）六组回归通过。计数是持久状态，不表示租约仍有效；不包含默认指标导出、积压年龄或通用 Saga 仪表。Linux 与统一候选待验。
