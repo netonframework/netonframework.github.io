@@ -238,3 +238,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 同提交 `cae8671` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/47924472920/job/146995984583) 已实际通过 DC-30 真实 HTTP 丢回执和两项强制数据库 Native 测试。该轮 [Published dependency baseline](https://github.com/netonframework/neton/actions/runs/47924472920/job/146995984553) 遇到 HTTP 429；不能将专项通过视为汇总或统一候选验收通过。
 
 `c3c71eb`（DC-18 容量配置锁）：真实 Neton HTTP 和 PostgreSQL 上，数据库锁见证旧构建在读取已固定容量配置时阻塞超过 6 秒。修复后沿用原有锁超时覆盖配置读取和首次写入，两种阻塞均返回 503 `GATE_BUSY`，不占提交键、不写队列，释放锁后用原键继续；成功返回后恢复原业务 SQL 超时设置。macOS ARM64 debug（SHA-256 `d4d4b711646b6756d68e2fb92b1ed31a2c73741941f0c5110082cd8d24c4d922`）通过容量、取消排空、前向迁移、备份隔离和持久投递追踪五组。不提升 DC-18 整行状态。
+
+`c3c71eb` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/47955619551) 汇总已通过，不等同于 1.2.0 统一签名候选验收。
+
+`b1f489a`（N12-05、DC-30 `EVENT/NONE`）：真实 Neton HTTP 和隔离 PostgreSQL 16，两个目标的投递记录保留原 trace 和同一操作 span。扣住已提交的回执并强杀发送方后，仅缺回执的目标收到原信封重投，使用新 span、复用原回执且业务不重复。用另一 trace 同键重提仍返回原登记，不改持久追踪；出站不传播 `baggage` 或 `tracestate`。使用发布版依赖重新链接的 macOS ARM64 debug（SHA-256 `7aa685286efc10b7016bb830f7fced5eb459ea3dc4ef9673d6e2ac5e0e0f5880`）通过该 HTTP 用例、两项 PostgreSQL Native 专项、单目标持久追踪和有界 Outbox 回归。请求结果聚合及迁移接续仍未验收；本提交 Linux 结果尚未确认。
