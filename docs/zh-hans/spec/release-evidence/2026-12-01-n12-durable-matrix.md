@@ -504,3 +504,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `48fe395` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48283145860/job/148230729157) 已实跑通过 Outbox 超时、取消与备份隔离，签名候选作业通过。[Backend CI](https://github.com/netonframework/neton/actions/runs/48283145860) 汇总未过；[Linux x64 Core](https://github.com/netonframework/neton/actions/runs/48283145860/job/148230729187) 多次下载 `kotlinx-serialization-protobuf:1.13.0` 遇 Maven Central 429。
 
 `7034ed4`（N12-05/DC-21 备份查证诊断）：沿用可选 Outbox logger，单独记录只读查询的耗时和回执分类，不携带 trace、凭据、标识或回执原文。真实 Neton HTTP 与独立 PostgreSQL 16 的封存恢复中验证：失权源未查询、缺失/错配不确认、日志回调异常不改变结果；匹配回执在封存条件失效时仍不能写入。两个 worker 随后只结算一次，重启只查证、不重投、不解封，最终业务仅应用一次。macOS ARM64 debug（SHA-256 `8d7ceb5d36fa78e8b1ae0c4d8f007f06f4efc95414f2c6ddd2714fda84d4e04b`）通过备份隔离、Outbox 权威证据/保留与持久追踪三组。新轮 Linux 和统一候选尚未验收。
+
+`7034ed4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48288482653) 汇总全绿，含签名候选。[Linux Durable](https://github.com/netonframework/neton/actions/runs/48288482653/job/148249378553) 已实跑备份查证诊断和现有容量预留验收，不替代统一签名候选验收。
+
+`9298921`（DC-18 待处理统计锁）：真实 Neton HTTP 和独立 PostgreSQL 16，用独占表锁拦住取得容量门闩后的 COUNT。旧二进制等待超过 6 秒；新版把统计纳入已有每次锁等待最多 2 秒的约束，尊重更短的数据库配置，成功返回后恢复业务 SQL 原设置。表锁未释放时已返回 503 `GATE_BUSY`，启动键和 Saga 行未提交，事务级门闩可再次获取；放锁后原启动键恢复，库存只生效一次。macOS ARM64 debug（SHA-256 `b578f0dc212ef5e3708d6d027c2e44a83a81ec5eaf0ab4840101a8a24256fd06`）通过恢复容量、前向跨库切换与取消排空三组。没有扩充容量模型，不提升整行或统一验收状态，新用例仍待 Linux 实跑。
