@@ -476,3 +476,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `2751ed0` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48241308663) 全绿，含 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48241308663/job/148088777137) 与签名候选；不替代统一验收。
 
 `cdea7f4`（DC-17/DC-24 Async Inbox 决策租约）：成功终态与拒绝终态都必须在持有原 token 且租约仍有效时写入。在真实 PostgreSQL 16 中先执行本地业务 SQL，再由数据库等待原租约自然过期，确认业务写入、终态、RESULT 队列同事务回滚；新 claim 沿原回执恢复，业务只生效一次。macOS ARM64 debug（SHA-256 `1c4e26da867f1c7e77d67accf836ca85b8318585a6e0209567521d2e6b8b4830`）通过 Inbox 迁移、真实 Neton HTTP 的 Async Inbox 和 CALLBACK 扇出。未改变非决策型 Inbox 的锁模型，不提升统一验收状态。
+
+`cdea7f4` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48245563813/job/148103064195) 作业通过；[Backend CI](https://github.com/netonframework/neton/actions/runs/48245563813) 汇总未过，Linux x64 KSP clean 下载 `sqlx4k-postgres:1.18.0` 遇 Maven Central 429。
+
+`19c7784`（DC-17/DC-24 过期时序）：隔离 PostgreSQL 16 分别在业务 SQL 完成后、RESULT 已在事务内插入后等待数据库租约自然过期。两种情况下原回执仍为 `RECEIVED`，账目和待发记录未提交；随后用原回执恢复，业务和待发记录各一份。macOS ARM64 debug（SHA-256 `4428e96cb968cdd8d1279760102323043e45962912988d4939c288cba5c9bba4`）通过 Inbox 迁移、真实 Neton HTTP 的 Async Inbox 与 CALLBACK 扇出。此轮只增加验收，不提升整行或统一验收状态。
