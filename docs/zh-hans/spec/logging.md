@@ -366,10 +366,10 @@ flush 定义：
 
 1. dispatcher 进入 closing 状态，停止接收新日志（或只接收 WARN/ERROR fallback）
 2. writer drain 队列并 flush
-3. 最长等待 shutdownFlushTimeoutMs
-4. 若超时仍有剩余：
-   - 输出一条 ERROR：msg="log.flush_timeout"
+3. 最长等待 shutdownFlushTimeoutMs，包含已取出队列但仍卡在 sink 的写入或 flush。调用方不尝试同步写同一个 sink。
+4. 若超时，应用停机继续；writer 若能恢复，由 writer 尽力输出一条 ERROR：msg="log.flush_timeout"。
    - fields 包含：remaining, timeoutMs
+   - `remaining` 是超时时未取出的队列长度；若仅有在途写入卡住，可以为 0。
 
 保证：尽最大努力 flush；不承诺进程被强杀时的 100% 落盘。
 
@@ -379,7 +379,7 @@ flush 定义：
 
 1. **debug/info 可丢**：队列满时 droppedCount 增长，并出现 log.dropped warn
 2. **warn/error 不丢**：队列满时仍能落盘（fallbackWritesCount > 0 或最终行数匹配）
-3. **shutdown flush**：stop 后文件包含已入队日志，超时则输出 log.flush_timeout
+3. **shutdown flush**：正常 stop 刷新已入队日志；sink 阻塞时 stop 按期限返回，sink 恢复后由 writer 尽力输出 log.flush_timeout
 
 ### 11B.8 计数器字段名（冻结，供 metrics/health 采集）
 

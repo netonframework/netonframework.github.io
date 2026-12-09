@@ -428,3 +428,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `dfe69d2` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48193196884/job/147926074706) 日志确认 RESULT 取消和重启原键恢复实跑通过。[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48193196884) 未通过：Linux x64 参考应用在链接前解析已发布传输依赖遇 Maven Central 429。
 
 `5dad785`（N12-05 异步日志背压）：发现 DEBUG 日志丢弃时曾在调用方执行告警写入及 flush，现由已有日志 writer 负责。原生测试扣住输出端，填满容量为 1 的真实分发器；下一条 DEBUG 在释放输出端前已返回，释放后 writer 上报丢弃 1 条。macOS ARM64 该套件 3 项通过，Windows 测试源码交叉编译通过，Linux/Windows 实跑新增至 CI。真实 Neton HTTP 与独立 PostgreSQL 16 的 RESULT 全套在重新链接的 macOS ARM64 debug（SHA-256 `5947ddc658b080a91b16e4dc3702bb0b00aa7fbe264889461a0900c0432fcd39`）通过。此轮不改 WARN/ERROR 自身的背压策略，不证明永久阻塞 sink 下的停机期限，也不替代统一验收。
+
+`5dad785` 的 [Linux Core](https://github.com/netonframework/neton/actions/runs/48197890997/job/147942358076) 和 [Windows Core](https://github.com/netonframework/neton/actions/runs/48197890997/job/147942357942) 均实跑饱和日志用例并通过。Linux Durable 与 Linux ARM64 传输作业遇 Maven Central 429，[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48197890997) 未通过。
+
+`c6b7774`（N12-05 日志停机期限）：macOS ARM64 原生测试让 writer 取出唯一日志后卡在 sink，关闭在释放 sink 之前按预算返回；释放后 writer 报 `log.flush_timeout` 并关闭 sink。日志契约 4 项通过，Windows 测试交叉编译通过。重新链接的 macOS debug（SHA-256 `cf5bd7add3e8a80e2e2f457fcb40fc73767a885adefa41206a49c604ed6735f0`）上，真实 Neton HTTP/PostgreSQL 16 的 RESULT 取消与切库复跑通过；首次运行的取消场景漏观测到第二条路由导出，随后取消场景连续五次复跑通过，漏观测原因尚未确认。不宣称卡住的 sink 能被强行中断，也不提升统一候选门槛状态。
