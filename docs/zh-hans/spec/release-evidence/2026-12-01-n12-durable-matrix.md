@@ -41,7 +41,7 @@
 | DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。多目标 Outbox 读取已验一次快照、过期和 fail-closed；通用串行 Saga 状态和原键经目标 writer 门读取，错证明返回 Unknown，撤权返回 Forbidden。统一候选仍待验。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、回执丢失查证及重鉴权均以真实 HTTP/PostgreSQL 验证。查询等待期间撤权不会交付旧结果；新命令在决定前或提交前撤权时，动作、键和审计一并回滚。重新授权后原键只生效一次。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
-| DC-38 | 部分 | 已验读租约和每租户 100 条未结清上传门槛。已验证外部 PUT 的可信关闭、经 broker 的 MinIO 分片终止与 owner 绑定；重启后后台自动清理到期会话，个别中止失败不阻塞其他回收。未知变更继续占名额，不凭缺失、过期或删除推断静止。独立直传适配和统一候选仍待验。 |
+| DC-38 | 部分 | 已验读租约和每租户 100 条未结清上传门槛。已验证外部 PUT 的可信关闭、经 broker 的 MinIO 分片终止与 owner 绑定；完成申请先核对持久分片回执，错清单不进入未结算状态。重启后后台自动清理到期会话，个别中止失败不阻塞其他回收。未知变更继续占名额，不凭缺失、过期或删除推断静止。独立直传适配和统一候选仍待验。 |
 | DC-39 | 部分 | 单目标 Outbox 已验人工重投与迟到权威证据的两种顺序，跨库保留原回执和审计。通用 Saga 已验目标激活并重启后按原回执查审计，未激活、失权或证明不匹配不返回旧库记录。其余管理命令类型未统一纳入。 |
 | DC-40 | 部分 | 内联 Outbox 与单作用域同步/异步 Inbox 已验跨库冻结、复制和原标识。Checkout 的 `RESERVING`/`CHARGING` 已验同计划迁移协调器、库存和支付，保留活跃计时器、原 Inbox/Outbox 及已绑定的取消审计。全部源退休后才开放目标，协调器最后开放；未承诺任意业务表自动迁移或跨库原子开放。 |
 | DC-41 | 部分 | 活动 Saga claim 排空与迟到 RESULT 已独立验收；Outbox 原租约在截止后不能写回。专用托管载荷迁移已在同一次切换中验证业务引用写入、在途 PUT 和 reader 排空、源端 MinIO 凭据轮换与目标激活；原期限重启不变。任意业务表和 Saga 迟到结果与载荷的联合验收仍缺。 |
@@ -571,3 +571,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `c57c173`（DC-41/DC-42/DC-54）：V027 管理型载荷引用通过 `db.transaction(catalog)` 提前登记写入，`attach`/`detach` 复用同会话、同 coroutine 的证明，不持 owner 锁再争取迁移门。真实 Neton HTTP、PostgreSQL 和 MinIO：让引用更新先阻塞在业务 owner 行，排空尝试已被挡住；未准备事务和子协程拒绝，嵌套 JOIN 后外层回滚不留引用。管理型载荷排空、联合激活、备份隔离、恢复容量和 Outbox 追踪同一构建复跑通过，macOS ARM64 fixture SHA-256 `5878d448ad23a59bfa0cad4bc1c8fcacf858292361f1b9cb2789f21e3e246c55`。旧载荷 profile 未改。`b709873` 的 Linux Durable 作业通过；PostgreSQL 与 ARM64 传输作业遇 Maven Central 429，签名候选取消，统一验收未完成。
 
 `e6d0f95`（DC-33/DC-38/DC-54）：真实 PostgreSQL 和 MinIO 验证分片引用只允许原 broker 在准备后的事务内挂接和解绑；未准备事务、不同 broker 的证明和不匹配的 owner、上传令牌或存储命名空间不能修改引用，通用目录也不能绕过。解绑回滚后原引用仍阻止回收，提交后才可回收；复跑在 MinIO 中止成功后强杀、重启仍保留不确定状态的场景。macOS ARM64 原生测试 SHA-256 `9f503be87eaafaa086acd0e85f8408f49e1c498553435985037262c1525d3316`。同源码的 Neton HTTP fixture（SHA-256 `b8d7ef2099368bee5f9142197224fc4a07195d7eeb2a3e96154a78f238148161`）复跑托管排空、普通载荷、备份隔离、Checkout 恢复容量、Outbox 持久追踪五组通过。独立直传、通用跨库迁移及同一签名候选未验收。`c57c173` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48381490167) Linux Durable 作业通过，签名候选取消，汇总未过。
+
+`333c438`（DC-38）：V041 将每个分片的最近成功回执和大小与 PART 结算一起提交。真实 PostgreSQL、MinIO 和第二连接池验证过时 ETag、错分片 ETag、过小的非末尾分片不发出 Complete，原上传保持 OPEN；正确清单完成后仍按原规则校验摘要和回收。强杀后的中止恢复与不重放未知操作继续通过。macOS ARM64 原生测试 SHA-256 `49cd5f9255162831619caaee4dd6964453f74241fd51f97f8c92ef61e27f8015`。V041 不回填旧 OPEN 分片回执，升级时先停旧 worker，未过期的 OPEN 上传可重新上传选定分片或中止；未知操作不能重放。`e6d0f95` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48387367322) Linux Durable 通过，PostgreSQL 和 Linux ARM64 传输作业依赖解析遇 Maven Central 429，签名候选取消，汇总未过。
