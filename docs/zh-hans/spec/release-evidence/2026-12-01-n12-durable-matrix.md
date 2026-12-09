@@ -460,3 +460,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `aa6d707` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48226070414) 未全绿：Linux Durable 和已发布依赖基线均因 Maven Central 429 失败，Linux 未实跑本增量。
 
 `8d2226d`（DC-21 恢复资源绑定）：封存需提供同一外部预留记录中的 `restored_resource` 和代次。隔离 PostgreSQL 16 上以真实 `pg_dump`/`pg_restore` 与 Neton HTTP 验证，缺失或错配的资源会回滚整个恢复；已封存库的错配重试保持原触发器与代次。正确恢复仍保留原证据，重启对账不重投、不重复生效。复用 `aa6d707` 的同一 macOS ARM64 debug 通过备份恢复全套；资源校验不能辨别同名数据库，离线隔离和外部预留仍是部署前置条件。
+
+`8d2226d` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48229990579/job/148051117163) 实跑通过恢复资源校验。[Backend CI](https://github.com/netonframework/neton/actions/runs/48229990579) 汇总未过，依赖基线与 Linux Core 遇 Maven Central 429。
+
+`ddefb80`（DC-21 封存锁竞争）：在隔离 PostgreSQL 16 的已封存库持有 writer 共享锁，封存事务立即以 SQLSTATE `55P03` 退出，回滚同一事务内的前置标记写入，代次、原触发器和证据不变。复用 `aa6d707` 的同一 macOS ARM64 debug 通过真实备份恢复、Neton HTTP 对账和不重投全套。只保证封存锁申请不等待；不改变归档 SQL 的锁策略，目标仍须离线。
