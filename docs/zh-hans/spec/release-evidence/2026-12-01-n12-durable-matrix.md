@@ -57,7 +57,7 @@
 | DC-51 | 部分 | 两套 PostgreSQL 与两套真实 MinIO 验证过期控制者在完成外部复制后仍不能提交，未绑定的复制对象可回收；未覆盖外部直传、分片上传或所有权跨资源转移。 |
 | DC-52 | 本机通过 | 原目标按同一计划查回原激活回执。同名新库登记新 incarnation/epoch 并核验 manifest 后，旧退休凭据仍不能激活新库；新库保持 FROZEN，无激活回执或写入开放。 |
 | DC-53 | 本机通过 | 真实 Neton HTTP、两套 PostgreSQL 与两套 MinIO 已验批次提交丢响应、用不同物理 key 重试返回首批绑定、孤儿回收。源对象已经删除且两端读取路径被锁时，重启仍只查目标库取回原批次回执和绑定，未重新上传。 |
-| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue` 已接 PostgreSQL 事务桥。同步和异步 Inbox 复用同一事务身份与 writer 准入；同步 JOIN 不返回回执，独立接收只在提交后返回。真实 PostgreSQL 已验外层回滚、错误上下文、作用域逃逸、异步取消及结果原子提交；其余 Durable 存储入口尚未统一接桥。 |
+| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue` 已接 PostgreSQL 事务桥。同步和异步 Inbox 复用事务身份与 writer 准入；同步 JOIN 不返回回执，独立接收只在提交后返回。RESULT 入队只复用所属 Inbox 终态的事务证明，拒绝普通事务、子协程和变造回执。其余 Durable 存储入口尚未统一接桥。 |
 
 本机入口：`tools/ci/durable_dc03.py`、`tools/ci/durable_receipt_boundary.py`、`tools/ci/durable_saga.py`。同一份 macOS ARM64 debug 二进制（SHA-256 `69f361baefd4fd5e2834d5e2620efa1b96f9888da826dacf6dfdb3a3c0ee620b`）复跑通过 DC-01/DC-03、回执与事务边界、八个 Saga 专项以及 CQRS 投影。节点摘除和 Consul 的独立本机证据见 [N12 本机组合验证](2026-12-01-n12-service-rollout.md)。统一候选验收还须补跨服务追踪和发布级隔离性能对照，不用本机 debug 数据替代。
 
@@ -561,3 +561,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `d4fb4ff`（DC-36）：Durable 管理命令在 READ COMMITTED 的原事务内，拿到新键后及返回提交前复核授权。真实 Neton HTTP/PostgreSQL 锁屏障覆盖首次命令等待键时撤权、业务 SQL 执行后撤权。旧二进制可返回 403 但实际取消了定时器；修复后两个时序都不改定时器、不留回执或审计，恢复授权后同键只提交一次。已提交后才撤权仍仅禁止交付结果，不撤销已提交决定。macOS ARM64 fixture SHA-256 `c924bf7fc6f27d7827b45ecf09ebbcc22bf44635fb0715e2d34c3a2c1ba26725`；同一构建复跑五组通用 Saga HTTP、Outbox 证据、备份隔离、恢复容量及追踪。`5f5eea5` 的 Linux Durable 和签名候选作业通过，Linux x64 KSP 在依赖解析阶段遇 Maven Central 429，发布门槛尚未通过。
 
 `931dade`（DC-33/DC-38）：经 broker 的分片上传新增宿主生命周期 `runCleanup`；分开执行有界中止与回收，失败退避且不重放未知操作。macOS ARM64 使用真实 PostgreSQL、MinIO 强杀旧进程后，自动中止并回收已过期 OPEN 上传；注入单次中止故障，故障行保留 ABORTING，其他对象仍完成回收且有引用的替代对象保留，worker 可取消退出。MinIO 独立查询确认回收的 upload ID 不存在。原生测试二进制 SHA-256 `d0122cdeafc02daa6867a5581e3a2e46f45ebe8abe99cd432934bcff378e96f2`。`d4fb4ff` 的 Linux Durable 作业通过，签名候选及 framework-checks 作业取消，未完成统一验收。
+
+`0ff1a14`（DC-23/DC-42/DC-54）：RESULT 只能从同一 Inbox 终态回调的精确 DbContext、事务、所属协程和原回执入队，复用已持有的 writer gate，不重复获取，也不另开事务。真实 PostgreSQL 验证普通事务、子协程和变造回执被拒，合法业务效果、Inbox 终态与入队一起提交。macOS ARM64 fixture SHA-256 `97ad921a5568f37a8d193dc69fc7d5ffff485531a7eb8aca386536f8f8752e08`：自动 RESULT、失败退避与容量、回执丢失、跨库迁移、持久跨服务追踪、备份隔离及 Checkout 恢复容量复跑通过。`931dade` 的 Linux Durable 与签名候选作业通过，Linux ARM64 传输作业在依赖解析阶段遇 Maven Central 429，统一门槛尚未通过。
