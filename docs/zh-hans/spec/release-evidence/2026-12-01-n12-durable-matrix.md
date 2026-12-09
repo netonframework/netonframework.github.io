@@ -464,3 +464,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `8d2226d` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48229990579/job/148051117163) 实跑通过恢复资源校验。[Backend CI](https://github.com/netonframework/neton/actions/runs/48229990579) 汇总未过，依赖基线与 Linux Core 遇 Maven Central 429。
 
 `ddefb80`（DC-21 封存锁竞争）：在隔离 PostgreSQL 16 的已封存库持有 writer 共享锁，封存事务立即以 SQLSTATE `55P03` 退出，回滚同一事务内的前置标记写入，代次、原触发器和证据不变。复用 `aa6d707` 的同一 macOS ARM64 debug 通过真实备份恢复、Neton HTTP 对账和不重投全套。只保证封存锁申请不等待；不改变归档 SQL 的锁策略，目标仍须离线。
+
+`ddefb80` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48233600979/job/148063181790) 实跑通过 RESULT 权威读屏障，随后在 CALLBACK 扇出等待拒绝结果时失败，未执行到本提交的备份用例。[Backend CI](https://github.com/netonframework/neton/actions/runs/48233600979) 汇总未过。
+
+`fd9f0d5`（DC-30 拒绝结果入队竞争）：RESULT 后台调度短暂持有队列门闩时，入队先走非阻塞快路径，失败后最多等 1 秒（保留已有更短期限）；超时仍回滚，不修改租约或确认规则。真实 Neton HTTP 和独立 PostgreSQL 16 持锁验证：原版不能进入等待并未通过门闩见证；修复后同一拒绝的持久 claim 保持，放锁立即结算原结果，无业务副作用。macOS ARM64 debug（SHA-256 `8ab07bf5d9230ee698ab6be9c489172781102c4304e6eead63007c35173d7a2b`）通过 CALLBACK 扇出、RESULT 全套与备份恢复。已确定一个可复现风险，尚未证明它是原 Linux 超时的唯一原因；新轮 Linux 与统一验收待确认。
