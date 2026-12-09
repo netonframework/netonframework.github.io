@@ -57,7 +57,7 @@
 | DC-51 | 部分 | 两套 PostgreSQL 与两套真实 MinIO 验证过期控制者在完成外部复制后仍不能提交，未绑定的复制对象可回收；未覆盖外部直传、分片上传或所有权跨资源转移。 |
 | DC-52 | 本机通过 | 原目标按同一计划查回原激活回执。同名新库登记新 incarnation/epoch 并核验 manifest 后，旧退休凭据仍不能激活新库；新库保持 FROZEN，无激活回执或写入开放。 |
 | DC-53 | 本机通过 | 真实 Neton HTTP、两套 PostgreSQL 与两套 MinIO 已验批次提交丢响应、用不同物理 key 重试返回首批绑定、孤儿回收。源对象已经删除且两端读取路径被锁时，重启仍只查目标库取回原批次回执和绑定，未重新上传。 |
-| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue` 已接 PostgreSQL 事务桥。同步和异步 Inbox 复用事务身份与 writer 准入；同步 JOIN 不返回回执，独立接收只在提交后返回。RESULT 入队只复用所属 Inbox 终态的事务证明，拒绝普通事务、子协程和变造回执。其余 Durable 存储入口尚未统一接桥。 |
+| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue`、Inbox 与 RESULT 已复用内部事务证明。管理型载荷引用在 `db.transaction(catalog)` 内先取得迁移 gate，再执行 owner 锁及引用写入，JOIN 复用证明；拒绝未准备事务及子协程。其他载荷 profile 和 Durable 写入入口尚未全部统一。 |
 
 本机入口：`tools/ci/durable_dc03.py`、`tools/ci/durable_receipt_boundary.py`、`tools/ci/durable_saga.py`。同一份 macOS ARM64 debug 二进制（SHA-256 `69f361baefd4fd5e2834d5e2620efa1b96f9888da826dacf6dfdb3a3c0ee620b`）复跑通过 DC-01/DC-03、回执与事务边界、八个 Saga 专项以及 CQRS 投影。节点摘除和 Consul 的独立本机证据见 [N12 本机组合验证](2026-12-01-n12-service-rollout.md)。统一候选验收还须补跨服务追踪和发布级隔离性能对照，不用本机 debug 数据替代。
 
@@ -567,3 +567,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `237b25c`（DC-05/DC-26）：真实 Neton HTTP 回执已返回，用独立 PostgreSQL 连接让结算在原租约有效时进入行锁等待，以数据库时钟等到租约过期再解锁。旧二进制误写 `CONFIRMED`（一次尝试）；修复后先获行锁再核对数据库时间，第二次按原信封重投并确认，两端业务记录均一次。macOS ARM64 fixture SHA-256 `c2e159b7ae9a6920ed3d0d52f410d4c8126e3ad9e43f90419c42416a81dba991`，完整 RESULT 专项、跨库 Inbox/CALLBACK、备份隔离、恢复容量和持久追踪复跑通过。`0ff1a14` 的 Linux Durable 和签名候选作业通过；Linux x64 参考发布构建与 ARM64 KSP 在依赖解析遇 Maven Central 429，未算统一验收。
 
 `b709873`（DC-05/DC-17）：通用串行 Saga 的首次发送和后续查证，在领取事务提交后重新读取 writer 状态及原调用的数据库租约和期限，不沿用提交前的相对时长。真实 Neton HTTP 与独立 PostgreSQL 用延迟触发器让领取在提交时跨过租约，验证无首次网络发送；下一尝试只以原 invocationId 查证，404 保持未知且无库存副作用。macOS ARM64 fixture SHA-256 `ca25a7c5316106e5f1e3a0017081d650538b6aa52b9311f8d31721aa46d45421`，六组 Saga HTTP、14 项 Saga PostgreSQL Native、备份隔离、恢复容量和 Outbox 追踪均通过。`237b25c` 的 Linux Durable 和签名候选作业通过，公开应用 Linux x64 在配置阶段遇 Maven Central 429，统一验收未完成。
+
+`c57c173`（DC-41/DC-42/DC-54）：V027 管理型载荷引用通过 `db.transaction(catalog)` 提前登记写入，`attach`/`detach` 复用同会话、同 coroutine 的证明，不持 owner 锁再争取迁移门。真实 Neton HTTP、PostgreSQL 和 MinIO：让引用更新先阻塞在业务 owner 行，排空尝试已被挡住；未准备事务和子协程拒绝，嵌套 JOIN 后外层回滚不留引用。管理型载荷排空、联合激活、备份隔离、恢复容量和 Outbox 追踪同一构建复跑通过，macOS ARM64 fixture SHA-256 `5878d448ad23a59bfa0cad4bc1c8fcacf858292361f1b9cb2789f21e3e246c55`。旧载荷 profile 未改。`b709873` 的 Linux Durable 作业通过；PostgreSQL 与 ARM64 传输作业遇 Maven Central 429，签名候选取消，统一验收未完成。
