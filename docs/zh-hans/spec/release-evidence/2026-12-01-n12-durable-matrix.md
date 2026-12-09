@@ -29,7 +29,7 @@
 | DC-23 | 部分 | Checkout 三服务及 Async Inbox 的 V032 worker 均验证 RESULT 丢确认、重启和同一结果重投，不重复推进且不发确认的确认。V032 回传记录随 Inbox 原子复制，目标 worker 已在真实 HTTP 上接续原回传，源不再派发。统一候选验证待做。 |
 | DC-24 | 本机通过 | PostgreSQL 独立见证业务 SQL 已执行却回滚；扣住独立 `FAILED` 事务时，第二实例实际轮询，仍返回原 `RECEIVED` 且不执行。强杀第一实例并推进旧租约截止后，两实例只产生一个持久 `FAILED`，账目不变。 |
 | DC-25 | 本机通过 | Saga `startKey` 同键并发仅创建一条；同步 Inbox 两实例并发接收相同 invocation、不同 `messageId`，业务只生效一次，重启后按各自消息找回回执。异步 Inbox 在 worker 提交前接收新 `messageId` 仍为 `RECEIVED`，强杀重启共享唯一成功结果，明确失败也共享终态。两种 Inbox 均拒绝异输入。 |
-| DC-26 | 部分 | Checkout 三服务中 RESULT 先于 ACK 提交；旧 worker 完成与续租均被 PostgreSQL 锁挡到租约过期，两者均拒绝且不改原终态。通用串行 Saga 已用真实 PostgreSQL 验证接管只查原调用、旧结果不能改写新状态，尚未用通用 HTTP 路径复现此接管时序。 |
+| DC-26 | 本机通过 | Checkout 三服务中 RESULT 先于 ACK 提交；旧 worker 完成与续租均被 PostgreSQL 锁挡到租约过期，两者均拒绝且不改原终态。通用串行 Saga 已用两个真实 Neton 协调实例和 PostgreSQL 验证接管只查原调用、矛盾旧回执不改进度、退款及后续补偿只生效一次。统一候选待验。 |
 | DC-27 | 部分 | V023 提交前强杀和显式回滚均不会启用载荷 worker。PostgreSQL 撤权等已获准写入排空，排队请求、旧连接和重连在切换后均被拒；残留 `PUBLIC` 列权限会使撤权整笔回滚。重新提交 V023 后按原 key 与 owner 读回真实 MinIO 对象。待验旧业务表切换及对象存储凭据撤销。 |
 | DC-28 | 部分 | MinIO 强杀后只回收过期 reader；双实例验证定时器归档与触发两种顺序，旧身份保留。单目标 Outbox 清理前强杀整笔回滚，重试后只去除已确认载荷、保留原键、摘要、回执及待对账载荷；压缩标记随批次复制。通用活动 Saga 和去重身份归档仍待验。 |
 | DC-29 | 部分 | 有界单目标 Outbox 的权威状态、写入和原提交键查证已接入固定计划路由。同步/异步 Inbox 可按原键查回执，外部载荷可按原批次和 slot 查已迁移对象。证明缺失或读门不可用时返回 Unknown，不回退旧库，也不重放。未扩展到任意业务存储驱动。 |
@@ -542,3 +542,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 本轮同一 macOS ARM64 debug（SHA-256 `bcc863de34d8237d38ce50e51b6829d54b6676e7ab3d5e6008fe082994e9601a`）通过串行 Saga 三组真实 HTTP、12 项真实 PostgreSQL Native 测试，以及 Outbox 排空、迁移、封存、fan-out 和 Checkout 恢复容量。Linux x64 / Windows mingwX64 Native 测试源码可编译，编译不算运行验收；未将这批本机证据折算为同一签名候选或真实发布级 A/B。
 
 `c5b413f`（DC-26）：通用串行 Saga 新增确定性接管回归。暂停旧 transport 返回，在独立测试库内使旧租约失效，新 worker 只按同一调用 ID 查证并推进；旧 worker 随后返回矛盾结果，流程状态、历史及原成功结果均不改变。macOS ARM64 实跑全部 13 项 PostgreSQL Native 测试，并复跑三组真实 Neton HTTP 串行 Saga 场景。新增竞争由可控 transport 验证，不将其计为真实 HTTP 接管专项；统一签名候选仍待验收。
+
+`f8d3654`（DC-26）：新增真实 Neton HTTP 接管专项。代理在 PostgreSQL 退款提交后阻塞旧 HTTP 响应，第二个协调实例在原租约有效时不领取；确定性置旧租约到期后，第二实例只按原调用查证成功，推进到库存释放。放回矛盾旧响应后，原成功及 revision 不变，退款和库存释放各一次。macOS ARM64 通过四组真实 HTTP 场景及 13 项真实 PostgreSQL Native 测试。`c5b413f` 的 Linux Durable、已发布依赖基线和签名候选作业通过；没有用上一提交的候选代替本次统一验收。
