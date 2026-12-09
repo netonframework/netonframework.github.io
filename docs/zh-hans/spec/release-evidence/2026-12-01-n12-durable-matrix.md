@@ -484,3 +484,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `19c7784` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48249471024/job/148115997012) 在下载依赖阶段连续遇 Maven Central 429，没有实跑；[Backend CI](https://github.com/netonframework/neton/actions/runs/48249471024) 汇总未过。
 
 `b85644b`（DC-32/DC-37 定时器最终租约）：最终写入带 token、version 和实时时钟期限校验。真实 Neton HTTP 与隔离 PostgreSQL 16 中，数据库在本地效果写入后拦住事务直到原租约自然过期，旧二进制仍返回 `FIRED`；修复后返回 409，旧效果和状态更新回滚，原 generation 以新 token 只触发一次。macOS ARM64 debug（SHA-256 `35a6912684b53f0b36eaadcf2aa16a78d5603e09bd9918c4b7f078f2bb7a73b3`）通过定时器/管理命令全套及两种前向 Saga 迁移。未提升统一验收状态。
+
+`b85644b` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48253872484/job/148130672677) 实跑通过定时器租约过期回归。[Backend CI](https://github.com/netonframework/neton/actions/runs/48253872484) 汇总未过；发布依赖基线及 Linux x64 传输检查的日志确认 Maven Central 返回 429，另有 Linux x64 参考构建与 KSP 作业失败。
+
+`6652456`（Saga 补偿最终结算）：使用数据库时钟复核 generation、租约和单项/整组迁移排空截止。真实 Neton HTTP 与独立 PostgreSQL 16 见证补偿在远端提交后、回执在本地写入前被 SQL 门闩阻塞，直到租约过期。旧二进制错误返回 `HANDED_OFF`；修复后返回 `FENCED`，本地回执未提交，下一代按原键查询权威结果，只投递一次且只补偿一次。macOS ARM64 debug（SHA-256 `187920b7bce66e90cb5e1e8f2bd85b340ad64bd605d665b4bcae57ed59acc918`）通过三服务 Saga 全套 11 个场景。Linux 和统一验收待确认。
