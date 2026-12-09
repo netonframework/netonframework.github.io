@@ -472,3 +472,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `fd9f0d5` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48238177499/job/148078369070) 实跑通过 CALLBACK 拒绝入队与 DC-21 封存锁回归。[Backend CI](https://github.com/netonframework/neton/actions/runs/48238177499) 汇总未过，仅 Linux x64 Core 因下载依赖遇 Maven Central 429 失败。
 
 `2751ed0`（DC-18/DC-23 RESULT 入队超时）：真实 Neton HTTP 和独立 PostgreSQL 16 见证事务等待队列门闩，继续持锁直到 worker 报暂停。持锁期间业务账目为零，Inbox 保持 `RECEIVED`，回传队列和远端结算均为空，同一请求仍返回原 202 回执。放锁后同一回执确认一次，业务只生效一次。复用 `fd9f0d5` 的 macOS ARM64 debug，通过 RESULT 全套并单独复跑本用例。没有放宽门槛或推进整行状态。
+
+`2751ed0` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48241308663) 全绿，含 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48241308663/job/148088777137) 与签名候选；不替代统一验收。
+
+`cdea7f4`（DC-17/DC-24 Async Inbox 决策租约）：成功终态与拒绝终态都必须在持有原 token 且租约仍有效时写入。在真实 PostgreSQL 16 中先执行本地业务 SQL，再由数据库等待原租约自然过期，确认业务写入、终态、RESULT 队列同事务回滚；新 claim 沿原回执恢复，业务只生效一次。macOS ARM64 debug（SHA-256 `1c4e26da867f1c7e77d67accf836ca85b8318585a6e0209567521d2e6b8b4830`）通过 Inbox 迁移、真实 Neton HTTP 的 Async Inbox 和 CALLBACK 扇出。未改变非决策型 Inbox 的锁模型，不提升统一验收状态。
