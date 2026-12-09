@@ -528,3 +528,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `18782b2`（DC-18/DC-33/DC-38）：Durable V038 引入外部上传授权关闭协议；未获精确租户/对象/token 的可信闭合证据前不能暂存或回收。最后一个 owner 解绑共享有界清理预算，预算忙或满不移除引用。真实 PostgreSQL 与 MinIO 验证迟到 PUT、凭据轮换后回收、活跃读者不被删除；生产需提供可信存储侧 verifier，不宣称已有通用 S3/IAM 或分片上传适配。应用 V038 后才启用外部授权，并保持与托管迁移域分离。
 
 上述同一 macOS ARM64 debug 二进制 SHA-256 `11f320119229d9477657ab8aa08d793d5a2b1d1aa0ec377c41f4c9bdf545bc13` 用于三进程串行 Saga、HTTP fan-out、恢复容量、前向迁移、封存备份。另以实际 MinIO 启动的原生测试验证 V038。不提升整行或统一候选状态；新轮 Linux、Windows、发布级性能 A/B 尚未验收。
+
+`1dc08f2`（DC-12/DC-31/DC-39 串行 Saga 人工证据恢复）：Saga V012 复用 Durable 管理命令与审计，在同一 PostgreSQL 事务中写入原调用的可信证据引用、预期 revision、回执和推进后的状态。真实 Neton HTTP 与独立 PostgreSQL 16：退款已提交但回执丢失，进入待处置后拒绝非运维调用和过期 revision；授权恢复提交后放弃读取响应并重启，同键查得原回执，并行重试不重复推进，异参冲突。证据和成功审计各一条；退款不重发，后续库存仅释放一次。macOS ARM64 debug（SHA-256 `8c7bf02c6192c383bd4d6ab6c73b5068d85421a611f1cff2553d85f351794982`）通过串行 Saga 自动/人工恢复及 Checkout 取消竞态。本入口不提供无证据重发、强制改写终态或任意恢复；Linux 和同候选统一验收待做。
