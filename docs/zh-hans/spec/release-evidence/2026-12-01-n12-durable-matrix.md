@@ -488,3 +488,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `b85644b` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48253872484/job/148130672677) 实跑通过定时器租约过期回归。[Backend CI](https://github.com/netonframework/neton/actions/runs/48253872484) 汇总未过；发布依赖基线及 Linux x64 传输检查的日志确认 Maven Central 返回 429，另有 Linux x64 参考构建与 KSP 作业失败。
 
 `6652456`（Saga 补偿最终结算）：使用数据库时钟复核 generation、租约和单项/整组迁移排空截止。真实 Neton HTTP 与独立 PostgreSQL 16 见证补偿在远端提交后、回执在本地写入前被 SQL 门闩阻塞，直到租约过期。旧二进制错误返回 `HANDED_OFF`；修复后返回 `FENCED`，本地回执未提交，下一代按原键查询权威结果，只投递一次且只补偿一次。macOS ARM64 debug（SHA-256 `187920b7bce66e90cb5e1e8f2bd85b340ad64bd605d665b4bcae57ed59acc918`）通过三服务 Saga 全套 11 个场景。Linux 和统一验收待确认。
+
+`6652456` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48258986330) 汇总全绿，含签名候选；[Linux Durable 日志](https://github.com/netonframework/neton/actions/runs/48258986330/job/148147733375) 确认最终结算租约回归实跑通过。这不是同一签名候选的 Durable 跨平台和性能验收。
+
+`2a2f7ab`（DC-26/DC-41 整组排空截止）：用真实 Neton HTTP 开启原迁移计划，在 PostgreSQL 队列锁上拦住本地回执写入，见证排空截止已过但补偿租约仍有效。旧二进制错误返回 `HANDED_OFF`；复用 `6652456` 的 macOS ARM64 debug 后旧 worker 返回 `FENCED`，源保留原状态且无回执。原计划冻结、激活并重启后，源拒写，目标凭原键取回原回执，只发送一次、只补偿一次。同一二进制通过三服务 Saga 全套 12 个场景、DC-18 容量预留、DC-21 备份隔离和 N12-05 持久 Outbox 追踪。新用例接入 Linux Durable，尚未在该 runner 确认，不提升整行状态。
