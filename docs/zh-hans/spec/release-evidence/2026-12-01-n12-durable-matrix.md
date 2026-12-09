@@ -480,3 +480,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `cdea7f4` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48245563813/job/148103064195) 作业通过；[Backend CI](https://github.com/netonframework/neton/actions/runs/48245563813) 汇总未过，Linux x64 KSP clean 下载 `sqlx4k-postgres:1.18.0` 遇 Maven Central 429。
 
 `19c7784`（DC-17/DC-24 过期时序）：隔离 PostgreSQL 16 分别在业务 SQL 完成后、RESULT 已在事务内插入后等待数据库租约自然过期。两种情况下原回执仍为 `RECEIVED`，账目和待发记录未提交；随后用原回执恢复，业务和待发记录各一份。macOS ARM64 debug（SHA-256 `4428e96cb968cdd8d1279760102323043e45962912988d4939c288cba5c9bba4`）通过 Inbox 迁移、真实 Neton HTTP 的 Async Inbox 与 CALLBACK 扇出。此轮只增加验收，不提升整行或统一验收状态。
+
+`19c7784` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48249471024/job/148115997012) 在下载依赖阶段连续遇 Maven Central 429，没有实跑；[Backend CI](https://github.com/netonframework/neton/actions/runs/48249471024) 汇总未过。
+
+`b85644b`（DC-32/DC-37 定时器最终租约）：最终写入带 token、version 和实时时钟期限校验。真实 Neton HTTP 与隔离 PostgreSQL 16 中，数据库在本地效果写入后拦住事务直到原租约自然过期，旧二进制仍返回 `FIRED`；修复后返回 409，旧效果和状态更新回滚，原 generation 以新 token 只触发一次。macOS ARM64 debug（SHA-256 `35a6912684b53f0b36eaadcf2aa16a78d5603e09bd9918c4b7f078f2bb7a73b3`）通过定时器/管理命令全套及两种前向 Saga 迁移。未提升统一验收状态。
