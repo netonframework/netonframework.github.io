@@ -440,3 +440,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `826ff3d` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48206550521/job/147971789911) 实跑通过两组 RESULT 导出验收。[Backend CI](https://github.com/netonframework/neton/actions/runs/48206550521) 未全绿：Linux x64 Core 在依赖解析阶段遇 Maven Central 429。
 
 `447c96f`（DC-18 双自动 worker 满额恢复）：使用同一 macOS ARM64 debug、真实 Neton HTTP 和隔离 PostgreSQL 16。普通、补偿、结果后续三类工作各占一槽时，新工作收到 503 且不留键；PostgreSQL 见证两个自动调度循环均抵达选择屏障后同时放行。三槽均按原信封排空，原业务效果和持久回执各一份；先被拒绝的原启动键随后可正常重试，跨实例重复派发不重复落账。完整 DC-18 脚本本机复验通过；不提升通用适配、长时间调度或统一验收状态。
+
+`447c96f` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48210593997/job/147985501682) 实跑通过双自动 worker；签名候选构建时 runner 无法解析 Maven Central 域名，[Backend CI](https://github.com/netonframework/neton/actions/runs/48210593997) 未通过。
+
+`961b339`（DC-18 PostgreSQL 批量准入）：把 Checkout 私有的批量预算判断提取为 Saga 库的 `PostgresRecoveryQueueGate.checkAdmission`，使用持有现有 gate 的同一事务，在读取应用队列用量后检查整个批次。拒绝会报告首个不满足的车道；允许不是独立持久预留，应用仍须在同事务内写入。Checkout 正常投递和前向迁移复用同一入口。macOS ARM64 debug（SHA-256 `224b0b9e9d4b3fae044c7610db9c9da88057773eb551ec4d4d2aa8691bb3b582`）通过容量策略 3 项、真实 Neton HTTP/PostgreSQL 16 的 DC-18 全套和两种前向跨库迁移。该接口不宣称非 PostgreSQL 适配或长时负载门槛已通过。
