@@ -500,3 +500,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `29b1c41` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48272965578/job/148195291930) 实跑通过普通 Outbox 尝试诊断与 Saga 排空；签名候选通过。[Backend CI](https://github.com/netonframework/neton/actions/runs/48272965578) 汇总未过，发布依赖基线与 Linux ARM64 KSP clean 的保留日志均确认 Maven Central 429，后者在 Kotlin 代码编译前未能解析 `kotlinx-datetime:0.8.0`。
 
 `48fe395`（N12-05/DC-05 普通 Outbox 超时与取消）：真实 Neton HTTP、独立 PostgreSQL 16；接收方提交后扣住回执。第一条由发送期限触发 `TIMEOUT` 后用原信封自动恢复。第二条由独立鉴权的测试入口停止并等待 worker，记录一次 `CANCELLED`，数据库中的原 token、租约、尝试数和空回执不变；重启接管后重投同一信封并确认原回执。两条消息各只生效一次，各次日志都匹配实际网络 span。macOS ARM64 debug（SHA-256 `6d39b787565f34e72db801b8e3a811bf7ec134d308198f30f2c71417a345ab7b`）通过持久追踪、自动派发和迁移排空/接管三组；只改验收夹具与用例，未修改生产代码。新用例 Linux、查证日志和统一发布门槛仍未验收。
+
+`48fe395` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48283145860/job/148230729157) 已实跑通过 Outbox 超时、取消与备份隔离，签名候选作业通过。[Backend CI](https://github.com/netonframework/neton/actions/runs/48283145860) 汇总未过；[Linux x64 Core](https://github.com/netonframework/neton/actions/runs/48283145860/job/148230729187) 多次下载 `kotlinx-serialization-protobuf:1.13.0` 遇 Maven Central 429。
+
+`7034ed4`（N12-05/DC-21 备份查证诊断）：沿用可选 Outbox logger，单独记录只读查询的耗时和回执分类，不携带 trace、凭据、标识或回执原文。真实 Neton HTTP 与独立 PostgreSQL 16 的封存恢复中验证：失权源未查询、缺失/错配不确认、日志回调异常不改变结果；匹配回执在封存条件失效时仍不能写入。两个 worker 随后只结算一次，重启只查证、不重投、不解封，最终业务仅应用一次。macOS ARM64 debug（SHA-256 `8d7ceb5d36fa78e8b1ae0c4d8f007f06f4efc95414f2c6ddd2714fda84d4e04b`）通过备份隔离、Outbox 权威证据/保留与持久追踪三组。新轮 Linux 和统一候选尚未验收。
