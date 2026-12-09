@@ -14,7 +14,7 @@
 | DC-08 | 本机通过 | Checkout 验证取消后迟到的库存占用只由匹配的权威结果触发释放。通用串行 Saga 验证扣款已提交但响应丢失时取消；自动 worker 只按原键查证。退款已提交后强杀协调器，重启只查原退款，随后只释放一次库存；取消原回执可查，迟到扣款结果不改终态。 |
 | DC-09 | 本机通过 | 固定 CQRS 投影使用分区隔离毒消息、schema 不兼容和缺口；不签发成功回执、不跳过版本，其他分区继续运行。只有权威重建覆盖被隔离版本后可切换，旧隔离记录保留。 |
 | DC-10 | 本机通过 | Checkout 固定启动和信封版本；只加载 v2 时 v1 不派发、不应用迟到结果，v2 仍能推进；重启恢复 v1 时用原启动键与原消息继续。此用例不声明通用工作流定义热升级。 |
-| DC-11 | 部分 | 已验补偿退避和并发上限。两个 Outbox 实例、四个 worker 在 4096 个保留键满额及 25 条消息同时到期时经历两轮断网：新键拒绝，原键仍可查，接收方无假成功。用 PostgreSQL 控制持久期限，两个实例重启并实际轮询但不提前发送；到期后最多两笔并发，25 条各生效一次。持续长断网与时钟偏移组合仍待验。 |
+| DC-11 | 部分 | 已验补偿退避和并发上限。两个 Outbox 实例、四个 worker 在 4096 个保留键满额及 25 条消息同时到期时经历两轮断网：新键拒绝，原键仍可查，接收方无假成功。用 PostgreSQL 控制持久期限，两个实例重启并实际轮询但不提前发送；到期后最多两笔并发，25 条各生效一次。QUERY 命令已验耗尽记录被锁时仍可交接健康命令，解锁后原记录进入人工处置，不对外发送。持续长断网与时钟偏移组合仍待验。 |
 | DC-12 | 部分 | 已验人工恢复授权、活动 timer owner 禁止归档。单目标 Outbox 保留期内及未知结果不清理；过期已确认载荷清理也不释放原幂等键。通用串行 Saga 已验终态和重放期限联合拦截，归档后保留启动键、结果、原回执和审计。不代表统一候选通过。 |
 | DC-13 | 部分 | 同库、单订阅、最多 128 条规范化旧记录的显式切换。已验 PostgreSQL 撤销旧角色写权、导入前校验和隔离、激活回滚与同计划重试、双代次 Neton worker 只有目标可投递；原消息键保留、业务只生效一次。不是通用 DomainEventStore 迁移；实际旧库/旧运输凭证的外部撤销仍由部署方提供证据。 |
 | DC-14 | 本机通过 | 本地事务型异步 Inbox：持久 `RECEIVED` 提交后、业务执行前强杀；两实例并发重投仍返回同一 202，恢复时业务只生效一次。业务写入后但结果提交前强杀，业务和结果一起回滚；再次重启无需重投即可处理，完成后按原键查到稳定结果。 |
@@ -577,3 +577,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `94ea3a2`（DC-18）：真实 Neton HTTP 协调实例用回执屏障占住唯一普通 worker 名额，再让已持久化扣款意图到期可领。旧版返回 IDLE；修复后 PostgreSQL 在扣款期间同时记录 NORMAL 和 RESULT，扣款响应丢失后只查原 invocation，支付库始终只有一笔。首个前向步骤仍受普通限额约束，未增加总并发。macOS ARM64 fixture SHA-256 `8e8b3337af2fa54ccc87634a1da81ad9abb45eafa9af6507a64e1a5c9ffc4aa0`，七组串行 Saga HTTP、Checkout 恢复容量、备份隔离、Outbox 追踪通过；Saga Native PostgreSQL 14 项通过（SHA-256 `1b22df094f8b11859b59a25c90d0ded82439f78e21357687ad64821929bed11d`）。`333c438` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48393017805) Linux Durable 与签名候选作业通过，但 Linux x64 参考发布及 ARM64 传输门槛失败，不能计作统一验收。
 
 `06a12e3`（DC-05/DC-30）：真实 Neton HTTP 接收方已持久化原回执，用独立 PostgreSQL 连接让发送端结算在租约尚有效时等待目标行，再用数据库时钟跨过原截止。旧版误写 `HANDED_OFF|1`；修复后先锁定目标及 token，再用独立语句复核租约，第二次重投保留同一信封和回执，最终仅一次业务效果。查询调度收尾复用同样的锁后复核；此故障注入直接覆盖交接。macOS ARM64 fixture SHA-256 `0578891c5f8d20ff9bce0b6c4984a151c68d862d7ea6bf843f9fe5bc29cd9e62`，QUERY、CALLBACK、备份隔离、持久 Outbox 追踪和 Checkout 恢复容量五组通过。`94ea3a2` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48399127739) Linux Durable 和签名候选通过，Linux x64 Core 在依赖解析遇 Maven Central 429，汇总未过。
+
+`36ab37d`（DC-11）：QUERY 自动投递在同一写入事务内，每轮最多更新 32 条耗尽记录，跳过已被其他事务锁定的行。真实 Neton HTTP 和 PostgreSQL 用独立会话锁定耗尽记录，旧版健康命令无法交接；修复后健康命令在旧锁仍持有时已交接，接收端业务只生效一次。解锁后耗尽记录进入 `NEEDS_ATTENTION`，从未发出。macOS ARM64 fixture SHA-256 `0dd48839df04115fc634ad65127cc714e448cc7a092ed50b362289979e5e7a94`，QUERY、CALLBACK、备份隔离、恢复容量和 Outbox 持久追踪五组通过；未替代长断网及偏钟组合验收。`06a12e3` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48404569319) Linux Durable 与签名候选通过，Linux ARM64 传输与 Linux x64 KSP 在解析依赖时遇 Maven Central 429，汇总未过。
