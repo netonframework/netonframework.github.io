@@ -424,3 +424,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `cc55bae` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48188622578/job/147910237875) 实跑通过新的 RESULT 诊断；签名候选也通过。[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48188622578) 未通过：PostgreSQL 合约与 ARM64 KSP 遇 Maven Central 429，Linux x64 公开应用的两次 429 重试后仍无法解析 KSP 插件。当前令牌无权重跑失败项。
 
 `dfe69d2`（N12-05/DC-23 RESULT 主动取消）：对端已提交但代理仍扣住回执时，通过有独立鉴权的测试入口取消并等待回传 worker 退出。原请求只记录一次 `CANCELLED`，原租约保留，未误确认或写失败分类；重启后原 RESULT 逐字节重投，唯一有效回执确认，业务只生效一次。macOS ARM64 debug（SHA-256 `884517ac38eed320a176090d456e8d7bb94894b4950996d87c9df03e2dfaa1c2`）实跑真实 Neton HTTP 和独立 PostgreSQL 16，RESULT 全套及 CALLBACK 扇出/迁移通过。本轮只增加夹具和验收，不替代导出阻塞、统一候选与性能门槛。
+
+`dfe69d2` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48193196884/job/147926074706) 日志确认 RESULT 取消和重启原键恢复实跑通过。[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48193196884) 未通过：Linux x64 参考应用在链接前解析已发布传输依赖遇 Maven Central 429。
+
+`5dad785`（N12-05 异步日志背压）：发现 DEBUG 日志丢弃时曾在调用方执行告警写入及 flush，现由已有日志 writer 负责。原生测试扣住输出端，填满容量为 1 的真实分发器；下一条 DEBUG 在释放输出端前已返回，释放后 writer 上报丢弃 1 条。macOS ARM64 该套件 3 项通过，Windows 测试源码交叉编译通过，Linux/Windows 实跑新增至 CI。真实 Neton HTTP 与独立 PostgreSQL 16 的 RESULT 全套在重新链接的 macOS ARM64 debug（SHA-256 `5947ddc658b080a91b16e4dc3702bb0b00aa7fbe264889461a0900c0432fcd39`）通过。此轮不改 WARN/ERROR 自身的背压策略，不证明永久阻塞 sink 下的停机期限，也不替代统一验收。
