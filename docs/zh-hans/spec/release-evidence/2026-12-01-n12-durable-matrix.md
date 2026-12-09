@@ -41,7 +41,7 @@
 | DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。多目标 Outbox 读取已验一次快照、过期和 fail-closed；通用串行 Saga 状态和原键经目标 writer 门读取，错证明返回 Unknown，撤权返回 Forbidden。统一候选仍待验。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、回执丢失查证及重鉴权均以真实 HTTP/PostgreSQL 验证。查询等待期间撤权不会交付旧结果；新命令在决定前或提交前撤权时，动作、键和审计一并回滚。重新授权后原键只生效一次。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
-| DC-38 | 部分 | 已验读租约和每租户 100 条未结清上传门槛。已验证外部 PUT 的可信关闭、经 broker 的 MinIO 分片终止与 owner 绑定；未知变更继续占名额，不凭缺失、过期或删除推断静止。独立直传适配、其他存储策略和统一候选仍待验；租约获取未知由 DC-43 覆盖。 |
+| DC-38 | 部分 | 已验读租约和每租户 100 条未结清上传门槛。已验证外部 PUT 的可信关闭、经 broker 的 MinIO 分片终止与 owner 绑定；重启后后台自动清理到期会话，个别中止失败不阻塞其他回收。未知变更继续占名额，不凭缺失、过期或删除推断静止。独立直传适配和统一候选仍待验。 |
 | DC-39 | 部分 | 单目标 Outbox 已验人工重投与迟到权威证据的两种顺序，跨库保留原回执和审计。通用 Saga 已验目标激活并重启后按原回执查审计，未激活、失权或证明不匹配不返回旧库记录。其余管理命令类型未统一纳入。 |
 | DC-40 | 部分 | 内联 Outbox 与单作用域同步/异步 Inbox 已验跨库冻结、复制和原标识。Checkout 的 `RESERVING`/`CHARGING` 已验同计划迁移协调器、库存和支付，保留活跃计时器、原 Inbox/Outbox 及已绑定的取消审计。全部源退休后才开放目标，协调器最后开放；未承诺任意业务表自动迁移或跨库原子开放。 |
 | DC-41 | 部分 | 活动 Saga claim 排空与迟到 RESULT 已独立验收；Outbox 原租约在截止后不能写回。专用托管载荷迁移已在同一次切换中验证业务引用写入、在途 PUT 和 reader 排空、源端 MinIO 凭据轮换与目标激活；原期限重启不变。任意业务表和 Saga 迟到结果与载荷的联合验收仍缺。 |
@@ -559,3 +559,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `5f5eea5`（DC-42）：定时器业务、worker、权威读取和迁移在加锁前收紧事务的 PostgreSQL SQL 超时，不覆盖部署的更短限制。独立连接保持迁移排他锁，验证 150 ms 外层配置和默认配置均有界退回，原世代、到期时间无变化；嵌套 JOIN 保留较短的锁与语句超时。macOS ARM64 fixture SHA-256 `e53d55d42ba66ea39920dba416cd8dad03a037ce5002e0f6eecf13415a270696`，定时器迁移与控制、真实 HTTP 的备份隔离、恢复容量、Outbox 追踪复跑通过。`d6937dd` 的 Linux Durable 与签名候选作业已通过，但 Linux x64 传输作业失败，不能作为统一验收。
 
 `d4fb4ff`（DC-36）：Durable 管理命令在 READ COMMITTED 的原事务内，拿到新键后及返回提交前复核授权。真实 Neton HTTP/PostgreSQL 锁屏障覆盖首次命令等待键时撤权、业务 SQL 执行后撤权。旧二进制可返回 403 但实际取消了定时器；修复后两个时序都不改定时器、不留回执或审计，恢复授权后同键只提交一次。已提交后才撤权仍仅禁止交付结果，不撤销已提交决定。macOS ARM64 fixture SHA-256 `c924bf7fc6f27d7827b45ecf09ebbcc22bf44635fb0715e2d34c3a2c1ba26725`；同一构建复跑五组通用 Saga HTTP、Outbox 证据、备份隔离、恢复容量及追踪。`5f5eea5` 的 Linux Durable 和签名候选作业通过，Linux x64 KSP 在依赖解析阶段遇 Maven Central 429，发布门槛尚未通过。
+
+`931dade`（DC-33/DC-38）：经 broker 的分片上传新增宿主生命周期 `runCleanup`；分开执行有界中止与回收，失败退避且不重放未知操作。macOS ARM64 使用真实 PostgreSQL、MinIO 强杀旧进程后，自动中止并回收已过期 OPEN 上传；注入单次中止故障，故障行保留 ABORTING，其他对象仍完成回收且有引用的替代对象保留，worker 可取消退出。MinIO 独立查询确认回收的 upload ID 不存在。原生测试二进制 SHA-256 `d0122cdeafc02daa6867a5581e3a2e46f45ebe8abe99cd432934bcff378e96f2`。`d4fb4ff` 的 Linux Durable 作业通过，签名候选及 framework-checks 作业取消，未完成统一验收。
