@@ -468,3 +468,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `ddefb80` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48233600979/job/148063181790) 实跑通过 RESULT 权威读屏障，随后在 CALLBACK 扇出等待拒绝结果时失败，未执行到本提交的备份用例。[Backend CI](https://github.com/netonframework/neton/actions/runs/48233600979) 汇总未过。
 
 `fd9f0d5`（DC-30 拒绝结果入队竞争）：RESULT 后台调度短暂持有队列门闩时，入队先走非阻塞快路径，失败后最多等 1 秒（保留已有更短期限）；超时仍回滚，不修改租约或确认规则。真实 Neton HTTP 和独立 PostgreSQL 16 持锁验证：原版不能进入等待并未通过门闩见证；修复后同一拒绝的持久 claim 保持，放锁立即结算原结果，无业务副作用。macOS ARM64 debug（SHA-256 `8ab07bf5d9230ee698ab6be9c489172781102c4304e6eead63007c35173d7a2b`）通过 CALLBACK 扇出、RESULT 全套与备份恢复。已确定一个可复现风险，尚未证明它是原 Linux 超时的唯一原因；新轮 Linux 与统一验收待确认。
+
+`fd9f0d5` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48238177499/job/148078369070) 实跑通过 CALLBACK 拒绝入队与 DC-21 封存锁回归。[Backend CI](https://github.com/netonframework/neton/actions/runs/48238177499) 汇总未过，仅 Linux x64 Core 因下载依赖遇 Maven Central 429 失败。
+
+`2751ed0`（DC-18/DC-23 RESULT 入队超时）：真实 Neton HTTP 和独立 PostgreSQL 16 见证事务等待队列门闩，继续持锁直到 worker 报暂停。持锁期间业务账目为零，Inbox 保持 `RECEIVED`，回传队列和远端结算均为空，同一请求仍返回原 202 回执。放锁后同一回执确认一次，业务只生效一次。复用 `fd9f0d5` 的 macOS ARM64 debug，通过 RESULT 全套并单独复跑本用例。没有放宽门槛或推进整行状态。
