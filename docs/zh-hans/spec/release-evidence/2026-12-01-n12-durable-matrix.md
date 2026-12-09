@@ -8,7 +8,7 @@
 | DC-02 | 本机通过 | 自动 Neton HTTP relay 已验接收提交后发送进程被杀、错配回执不确认；另在发送进程存活时由代理在接收提交后直接断开，同一进程重试原信封并拿到匹配回执，业务只生效一次。 |
 | DC-03 | 本机通过 | 并发重复、提交后回执丢失、订阅者隔离与重启。 |
 | DC-04 | 本机通过 | 两个独立鉴权的 Neton 进程共享 PostgreSQL，以相同消息键和调用键并发接收：不同租户各自落一次业务及独立原回执和别名回执，重启后仍可查；错凭据、跨租户信封和同键异输入均拒绝。过期后只返回已提交原回执，未见过期键不执行。 |
-| DC-05 | 部分 | 两个真实 Neton Outbox worker 验证旧回执不能改写新租约，接收方只生效一次。RESULT 结算已验等待行锁跨租约到期，旧 ACK 不确认，新尝试只重投原信封。排空截止后拒绝旧 worker；读取进程强杀后仅回收过期 reader。待验其他入口的停机竞争。 |
+| DC-05 | 部分 | 两个真实 Neton Outbox worker 验证旧回执不能改写新租约，接收方只生效一次。RESULT 结算和 QUERY 命令交接已验等待行锁跨租约到期，旧 ACK 不确认，新尝试只重投原信封。排空截止后拒绝旧 worker；读取进程强杀后仅回收过期 reader。待验其他入口的停机竞争。 |
 | DC-06 | 本机通过 | 三个真实 Neton 服务和独立 PostgreSQL：库存占用、支付成功分别在提交后丢失回执，协调器保持原状态且未确认。进程重启后用原键查得匹配的权威结果；同一信封重投返回原回执，库存与支付各只生效一次。保留原有支付拒绝后的补偿验收。 |
 | DC-07 | 本机通过 | 补偿失败回滚、结果丢失、重启与耗尽转人工并保留审计。 |
 | DC-08 | 本机通过 | Checkout 验证取消后迟到的库存占用只由匹配的权威结果触发释放。通用串行 Saga 验证扣款已提交但响应丢失时取消；自动 worker 只按原键查证。退款已提交后强杀协调器，重启只查原退款，随后只释放一次库存；取消原回执可查，迟到扣款结果不改终态。 |
@@ -575,3 +575,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `333c438`（DC-38）：V041 将每个分片的最近成功回执和大小与 PART 结算一起提交。真实 PostgreSQL、MinIO 和第二连接池验证过时 ETag、错分片 ETag、过小的非末尾分片不发出 Complete，原上传保持 OPEN；正确清单完成后仍按原规则校验摘要和回收。强杀后的中止恢复与不重放未知操作继续通过。macOS ARM64 原生测试 SHA-256 `49cd5f9255162831619caaee4dd6964453f74241fd51f97f8c92ef61e27f8015`。V041 不回填旧 OPEN 分片回执，升级时先停旧 worker，未过期的 OPEN 上传可重新上传选定分片或中止；未知操作不能重放。`e6d0f95` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48387367322) Linux Durable 通过，PostgreSQL 和 Linux ARM64 传输作业依赖解析遇 Maven Central 429，签名候选取消，汇总未过。
 
 `94ea3a2`（DC-18）：真实 Neton HTTP 协调实例用回执屏障占住唯一普通 worker 名额，再让已持久化扣款意图到期可领。旧版返回 IDLE；修复后 PostgreSQL 在扣款期间同时记录 NORMAL 和 RESULT，扣款响应丢失后只查原 invocation，支付库始终只有一笔。首个前向步骤仍受普通限额约束，未增加总并发。macOS ARM64 fixture SHA-256 `8e8b3337af2fa54ccc87634a1da81ad9abb45eafa9af6507a64e1a5c9ffc4aa0`，七组串行 Saga HTTP、Checkout 恢复容量、备份隔离、Outbox 追踪通过；Saga Native PostgreSQL 14 项通过（SHA-256 `1b22df094f8b11859b59a25c90d0ded82439f78e21357687ad64821929bed11d`）。`333c438` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48393017805) Linux Durable 与签名候选作业通过，但 Linux x64 参考发布及 ARM64 传输门槛失败，不能计作统一验收。
+
+`06a12e3`（DC-05/DC-30）：真实 Neton HTTP 接收方已持久化原回执，用独立 PostgreSQL 连接让发送端结算在租约尚有效时等待目标行，再用数据库时钟跨过原截止。旧版误写 `HANDED_OFF|1`；修复后先锁定目标及 token，再用独立语句复核租约，第二次重投保留同一信封和回执，最终仅一次业务效果。查询调度收尾复用同样的锁后复核；此故障注入直接覆盖交接。macOS ARM64 fixture SHA-256 `0578891c5f8d20ff9bce0b6c4984a151c68d862d7ea6bf843f9fe5bc29cd9e62`，QUERY、CALLBACK、备份隔离、持久 Outbox 追踪和 Checkout 恢复容量五组通过。`94ea3a2` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48399127739) Linux Durable 和签名候选通过，Linux x64 Core 在依赖解析遇 Maven Central 429，汇总未过。
