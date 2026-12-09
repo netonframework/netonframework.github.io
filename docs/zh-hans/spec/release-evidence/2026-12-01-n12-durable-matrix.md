@@ -452,3 +452,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `f6f685c` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48218464232/job/148012215821) 实跑通过目标容量不足回归。[Backend CI](https://github.com/netonframework/neton/actions/runs/48218464232) 未全绿：Linux x64 参考发布在链接前下载传输依赖遇 Maven Central 429。
 
 `b05fb53`（DC-23/DC-40 RESULT 积压权威查询）：`InboxAuthorityRead.lookupResultSummary()` 复用原计划的源退休与目标激活证明，并在读取事务内再次验证目标 fence。真实 HTTP 形成 RESULT 积压并丢失回执后，通过独立 PostgreSQL 16 切库验证：未退休、退休未激活、证明缺失和 manifest 错配均返回 `Unknown`，不伪装成零积压；激活后返回目标的一条原待发记录。macOS ARM64 debug（SHA-256 `f61eebd5152d4526d74bbd1d3648a5c45107e775808fa0ed3f0ad627d0906f30`）的 RESULT 全套及 Inbox 迁移通过。该入口只读，不增加投递或恢复状态，也不提升统一验收状态。
+
+`b05fb53` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48222401652/job/148025605214) 实跑通过两种 RESULT 权威汇总场景；签名候选通过，[Backend CI](https://github.com/netonframework/neton/actions/runs/48222401652) 汇总未过，Linux x64 Core 下载序列化依赖遇 Maven Central 429。
+
+`aa6d707`（DC-23/DC-40 已激活目标的读屏障）：真实 Neton HTTP 和独立 PostgreSQL 16 中，丢回执后的 RESULT 随 Inbox 切库。测试事务独占目标 Inbox 门闩，另一个连接仍能读到同一有效激活回执，但单条投递状态与积压汇总都返回 `Unknown`，不回落到源库，也不伪装成零或不存在。放锁后同一查询读回原待发记录。macOS ARM64 debug（SHA-256 `d847a3585fe6e3b8faeef233567b3566ec7ff16f9bb3f20397bb7540ad6f67ef`）通过普通 RESULT 与 CALLBACK 跨库及 Inbox 迁移；此轮不提升统一验收状态。
