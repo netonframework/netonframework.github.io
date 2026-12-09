@@ -432,3 +432,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `5dad785` 的 [Linux Core](https://github.com/netonframework/neton/actions/runs/48197890997/job/147942358076) 和 [Windows Core](https://github.com/netonframework/neton/actions/runs/48197890997/job/147942357942) 均实跑饱和日志用例并通过。Linux Durable 与 Linux ARM64 传输作业遇 Maven Central 429，[Backend CI 汇总](https://github.com/netonframework/neton/actions/runs/48197890997) 未通过。
 
 `c6b7774`（N12-05 日志停机期限）：macOS ARM64 原生测试让 writer 取出唯一日志后卡在 sink，关闭在释放 sink 之前按预算返回；释放后 writer 报 `log.flush_timeout` 并关闭 sink。日志契约 4 项通过，Windows 测试交叉编译通过。重新链接的 macOS debug（SHA-256 `cf5bd7add3e8a80e2e2f457fcb40fc73767a885adefa41206a49c604ed6735f0`）上，真实 Neton HTTP/PostgreSQL 16 的 RESULT 取消与切库复跑通过；首次运行的取消场景漏观测到第二条路由导出，随后取消场景连续五次复跑通过，漏观测原因尚未确认。不宣称卡住的 sink 能被强行中断，也不提升统一候选门槛状态。
+
+`c6b7774` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48202397825) 全绿，Linux 和 Windows 均实跑了阻塞 sink 的停机门槛，同时 Linux Durable 和签名候选通过。
+
+`826ff3d`（N12-05/DC-23 RESULT 导出验收）：不再用共享 stdout 的标记行证明路由导出。测试导出器在固定容量快照内记录实际导出的 trace/request ID，只允许独立授权凭据通过测试 HTTP 查询。明确验证未授权为 401、初始为空、第一次恰好一条、重投后恰好两条，且仍核对网络 span 与持久回执。macOS ARM64 debug（SHA-256 `eb615932a488ee1e09326833e414a173e8bc73db89fd0a14eff7f5b6898b82c0`）通过真实 Neton HTTP/PostgreSQL 16 的 RESULT 全套和 CALLBACK 扇出，取消和切库各连续五次通过。此修改排除了路由导出证据对共享文本流的依赖，不声称已复现或证明上次漏观测的根因；未改变生产导出器或统一验收状态。
