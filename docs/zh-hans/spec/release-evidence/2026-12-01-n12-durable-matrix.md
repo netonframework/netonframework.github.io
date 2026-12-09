@@ -508,3 +508,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `7034ed4` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48288482653) 汇总全绿，含签名候选。[Linux Durable](https://github.com/netonframework/neton/actions/runs/48288482653/job/148249378553) 已实跑备份查证诊断和现有容量预留验收，不替代统一签名候选验收。
 
 `9298921`（DC-18 待处理统计锁）：真实 Neton HTTP 和独立 PostgreSQL 16，用独占表锁拦住取得容量门闩后的 COUNT。旧二进制等待超过 6 秒；新版把统计纳入已有每次锁等待最多 2 秒的约束，尊重更短的数据库配置，成功返回后恢复业务 SQL 原设置。表锁未释放时已返回 503 `GATE_BUSY`，启动键和 Saga 行未提交，事务级门闩可再次获取；放锁后原启动键恢复，库存只生效一次。macOS ARM64 debug（SHA-256 `b578f0dc212ef5e3708d6d027c2e44a83a81ec5eaf0ab4840101a8a24256fd06`）通过恢复容量、前向跨库切换与取消排空三组。没有扩充容量模型，不提升整行或统一验收状态，新用例仍待 Linux 实跑。
+
+`9298921` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48293650681/job/148267314008) 实跑通过待处理统计锁回归，签名候选作业通过。[Backend CI](https://github.com/netonframework/neton/actions/runs/48293650681) 汇总未过；依赖基线确认 Maven Central 429，Linux x64 公共应用候选也未通过构建。
+
+`004d5ad`（DC-18 Checkout 取消归还容量）：扣满正常车道后取消尚未尝试的库存命令，保留原信封、取消审计和空回执，仅不再把该命令计入待处理数量；快照激活的入场统计使用相同规则。真实 Neton HTTP 与独立 PostgreSQL 16 验证：旧二进制取消后仍拒绝原被限流的启动键，新版可按原键恢复；重试取消返回原结果，旧命令未发送，新命令只落一次库存。macOS ARM64 debug（SHA-256 `1563f398c97c344705acfb3befeb7cc0555d179dc4cd9e17df97b679c73cadd9`）通过容量、前向迁移、取消排空与成功竞态四组。本轮不释放已尝试但未知的命令，也没有单独验证含该历史行的跨库激活，不提升整行状态。
