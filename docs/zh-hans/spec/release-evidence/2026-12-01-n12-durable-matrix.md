@@ -492,3 +492,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `6652456` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48258986330) 汇总全绿，含签名候选；[Linux Durable 日志](https://github.com/netonframework/neton/actions/runs/48258986330/job/148147733375) 确认最终结算租约回归实跑通过。这不是同一签名候选的 Durable 跨平台和性能验收。
 
 `2a2f7ab`（DC-26/DC-41 整组排空截止）：用真实 Neton HTTP 开启原迁移计划，在 PostgreSQL 队列锁上拦住本地回执写入，见证排空截止已过但补偿租约仍有效。旧二进制错误返回 `HANDED_OFF`；复用 `6652456` 的 macOS ARM64 debug 后旧 worker 返回 `FENCED`，源保留原状态且无回执。原计划冻结、激活并重启后，源拒写，目标凭原键取回原回执，只发送一次、只补偿一次。同一二进制通过三服务 Saga 全套 12 个场景、DC-18 容量预留、DC-21 备份隔离和 N12-05 持久 Outbox 追踪。新用例接入 Linux Durable，尚未在该 runner 确认，不提升整行状态。
+
+`2a2f7ab` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48267786877/job/148177524017) 已实跑通过排空结算、容量预留、备份隔离及原 Outbox 追踪。签名候选作业通过，但 [Backend CI](https://github.com/netonframework/neton/actions/runs/48267786877) 汇总未过：依赖基线和传输依赖日志出现 Maven Central 429，Linux x64 参考构建也失败。
+
+`29b1c41`（N12-05 普通 Outbox 尝试诊断）：默认关闭，可选 logger 只记录单次 HTTP 尝试耗时、分类和已有 trace/span，不记录凭据、请求内容、业务键或回执内容，不把 HTTP 匹配等同于本地结算。真实 Neton HTTP 和独立 PostgreSQL 16 验证 503、匹配/错配回执；logger 抛出异常后仍按原信封重试，错配未确认，业务一次生效。禁用传播的 peer 未收到 trace，但本地仍有诊断。macOS ARM64 debug（SHA-256 `5fa43acff2eeea9b7231eaadc0be9968546c046dbad37a28ea8b7994208245ce`）通过持久追踪、Outbox 自动派发和排空/接管三组。本轮没有实测普通 Outbox 的诊断超时/取消、查证日志或新候选的跨平台性能。
