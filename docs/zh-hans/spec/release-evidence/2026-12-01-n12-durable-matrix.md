@@ -11,7 +11,7 @@
 | DC-05 | 部分 | 两个真实 Neton Outbox worker 验证过期后接管：旧 worker 先收到真实回执也不能改变新租约；新 worker 按原信封与原回执结算，接收方只生效一次。排空截止前允许原租约结算、截止后拒绝旧 worker。读取进程强杀后回收过期 reader，仍有效的 lease 和原引用保留。待验其他入口停机竞争。 |
 | DC-06 | 本机通过 | 三个真实 Neton 服务和独立 PostgreSQL：库存占用、支付成功分别在提交后丢失回执，协调器保持原状态且未确认。进程重启后用原键查得匹配的权威结果；同一信封重投返回原回执，库存与支付各只生效一次。保留原有支付拒绝后的补偿验收。 |
 | DC-07 | 本机通过 | 补偿失败回滚、结果丢失、重启与耗尽转人工并保留审计。 |
-| DC-08 | 部分 | 已验证取消后迟到的库存占用只由匹配的权威结果触发释放；不重发、不发起扣款。尚未覆盖已扣款后的退款乱序。 |
+| DC-08 | 本机通过 | Checkout 验证取消后迟到的库存占用只由匹配的权威结果触发释放。通用串行 Saga 验证扣款已提交但响应丢失时取消；自动 worker 只按原键查证。退款已提交后强杀协调器，重启只查原退款，随后只释放一次库存；取消原回执可查，迟到扣款结果不改终态。 |
 | DC-09 | 本机通过 | 固定 CQRS 投影使用分区隔离毒消息、schema 不兼容和缺口；不签发成功回执、不跳过版本，其他分区继续运行。只有权威重建覆盖被隔离版本后可切换，旧隔离记录保留。 |
 | DC-10 | 本机通过 | Checkout 固定启动和信封版本；只加载 v2 时 v1 不派发、不应用迟到结果，v2 仍能推进；重启恢复 v1 时用原启动键与原消息继续。此用例不声明通用工作流定义热升级。 |
 | DC-11 | 部分 | 已验补偿退避和并发上限。两个 Outbox 实例、四个 worker 在 4096 个保留键满额及 25 条消息同时到期时经历两轮断网：新键拒绝，原键仍可查，接收方无假成功。用 PostgreSQL 控制持久期限，两个实例重启并实际轮询但不提前发送；到期后最多两笔并发，25 条各生效一次。持续长断网与时钟偏移组合仍待验。 |
@@ -57,7 +57,7 @@
 | DC-51 | 部分 | 两套 PostgreSQL 与两套真实 MinIO 验证过期控制者在完成外部复制后仍不能提交，未绑定的复制对象可回收；未覆盖外部直传、分片上传或所有权跨资源转移。 |
 | DC-52 | 本机通过 | 原目标按同一计划查回原激活回执。同名新库登记新 incarnation/epoch 并核验 manifest 后，旧退休凭据仍不能激活新库；新库保持 FROZEN，无激活回执或写入开放。 |
 | DC-53 | 本机通过 | 真实 Neton HTTP、两套 PostgreSQL 与两套 MinIO 已验批次提交丢响应、用不同物理 key 重试返回首批绑定、孤儿回收。源对象已经删除且两端读取路径被锁时，重启仍只查目标库取回原批次回执和绑定，未重新上传。 |
-| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue` 已接 PostgreSQL 事务桥。已验准备后 JOIN、外层回滚和强杀无部分写入，错误 `DbContext`、未准备事务、子协程及作用域逃逸拒绝；其他 Durable 存储入口还未统一接桥。 |
+| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue` 已接 PostgreSQL 事务桥。同步和异步 Inbox 复用同一事务身份与 writer 准入；同步 JOIN 不返回回执，独立接收只在提交后返回。真实 PostgreSQL 已验外层回滚、错误上下文、作用域逃逸、异步取消及结果原子提交；其余 Durable 存储入口尚未统一接桥。 |
 
 本机入口：`tools/ci/durable_dc03.py`、`tools/ci/durable_receipt_boundary.py`、`tools/ci/durable_saga.py`。同一份 macOS ARM64 debug 二进制（SHA-256 `69f361baefd4fd5e2834d5e2620efa1b96f9888da826dacf6dfdb3a3c0ee620b`）复跑通过 DC-01/DC-03、回执与事务边界、八个 Saga 专项以及 CQRS 投影。节点摘除和 Consul 的独立本机证据见 [N12 本机组合验证](2026-12-01-n12-service-rollout.md)。统一候选验收还须补跨服务追踪和发布级隔离性能对照，不用本机 debug 数据替代。
 
@@ -544,3 +544,12 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `c5b413f`（DC-26）：通用串行 Saga 新增确定性接管回归。暂停旧 transport 返回，在独立测试库内使旧租约失效，新 worker 只按同一调用 ID 查证并推进；旧 worker 随后返回矛盾结果，流程状态、历史及原成功结果均不改变。macOS ARM64 实跑全部 13 项 PostgreSQL Native 测试，并复跑三组真实 Neton HTTP 串行 Saga 场景。新增竞争由可控 transport 验证，不将其计为真实 HTTP 接管专项；统一签名候选仍待验收。
 
 `f8d3654`（DC-26）：新增真实 Neton HTTP 接管专项。代理在 PostgreSQL 退款提交后阻塞旧 HTTP 响应，第二个协调实例在原租约有效时不领取；确定性置旧租约到期后，第二实例只按原调用查证成功，推进到库存释放。放回矛盾旧响应后，原成功及 revision 不变，退款和库存释放各一次。macOS ARM64 通过四组真实 HTTP 场景及 13 项真实 PostgreSQL Native 测试。`c5b413f` 的 Linux Durable、已发布依赖基线和签名候选作业通过；没有用上一提交的候选代替本次统一验收。
+
+集成批次 `d6937dd`（`ce0f1ff`、`e945606`、`7004108`、`189a7c8`、`e51ebb7`）：
+
+- DC-08/DC-18/DC-26：通用 Saga `runWorker` 由宿主启动、取消和等待；调度仍取 PostgreSQL 原 due/lease。真实 HTTP 验证扣款后取消、退款后断进程、重启无手动 tick 自动查证同一调用，终态和审计保持不变。原生用例另验 transport 和诊断失败后仍可查证，取消能退出。
+- DC-29/DC-37/DC-49：定时器迁移后以原世代找回已丢的调度回执，持有目标 writer 证明时才写入；证明缺失、错配或锁忙不回退旧库。Saga 激活在校验完整快照后清除旧 worker 租约时刻，保留原键、attempt、due 和历史，迁移后的在途操作仍只能查证。
+- DC-33/DC-38：经 broker 的 MinIO janitor 可在重启后清理过期 OPEN 会话；只有实际收到成功 abort 回执才能关闭。实测在 MinIO 成功且 PostgreSQL 未记回执时强杀，未知 ABORTING 保持隔离，同 owner 的有效替代对象仍可读取。不覆盖直传或通用存储策略。
+- DC-54：同步与异步 Inbox 共享事务边界，两个真实 PostgreSQL 用例的执行标记纳入 Linux Durable CI，不能因未连数据库而空跑通过。
+
+合并后的 macOS ARM64 fixture（SHA-256 `9342ab137645a93274b6cc35309ff71e859c2f91707d667db26493b353a1e359`）实跑通过五组通用 Saga HTTP、14 项 Saga PostgreSQL Native、两项 Inbox PostgreSQL Native、Inbox 进程故障与迁移、权威定时器、备份隔离、Checkout 恢复容量及 Outbox 追踪；同一源码的 MinIO 专项通过进程强杀与回收。`c5b413f` 的 Backend CI 汇总未通过，Linux 公开应用候选配置阶段 Maven Central 在两次重试后仍限流。本轮 Linux、Windows 与性能 A/B 未在同一签名候选完成。
