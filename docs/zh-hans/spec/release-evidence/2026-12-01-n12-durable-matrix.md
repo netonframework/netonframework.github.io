@@ -456,3 +456,7 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `b05fb53` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48222401652/job/148025605214) 实跑通过两种 RESULT 权威汇总场景；签名候选通过，[Backend CI](https://github.com/netonframework/neton/actions/runs/48222401652) 汇总未过，Linux x64 Core 下载序列化依赖遇 Maven Central 429。
 
 `aa6d707`（DC-23/DC-40 已激活目标的读屏障）：真实 Neton HTTP 和独立 PostgreSQL 16 中，丢回执后的 RESULT 随 Inbox 切库。测试事务独占目标 Inbox 门闩，另一个连接仍能读到同一有效激活回执，但单条投递状态与积压汇总都返回 `Unknown`，不回落到源库，也不伪装成零或不存在。放锁后同一查询读回原待发记录。macOS ARM64 debug（SHA-256 `d847a3585fe6e3b8faeef233567b3566ec7ff16f9bb3f20397bb7540ad6f67ef`）通过普通 RESULT 与 CALLBACK 跨库及 Inbox 迁移；此轮不提升统一验收状态。
+
+`aa6d707` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48226070414) 未全绿：Linux Durable 和已发布依赖基线均因 Maven Central 429 失败，Linux 未实跑本增量。
+
+`8d2226d`（DC-21 恢复资源绑定）：封存需提供同一外部预留记录中的 `restored_resource` 和代次。隔离 PostgreSQL 16 上以真实 `pg_dump`/`pg_restore` 与 Neton HTTP 验证，缺失或错配的资源会回滚整个恢复；已封存库的错配重试保持原触发器与代次。正确恢复仍保留原证据，重启对账不重投、不重复生效。复用 `aa6d707` 的同一 macOS ARM64 debug 通过备份恢复全套；资源校验不能辨别同名数据库，离线隔离和外部预留仍是部署前置条件。
