@@ -516,3 +516,15 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `004d5ad` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48298749940/job/148285065699) 实跑通过未发送取消归还容量；签名候选作业通过。[Backend CI](https://github.com/netonframework/neton/actions/runs/48298749940) 汇总未过，Linux ARM64 已发布传输作业失败。
 
 `3885376`（DC-18/DC-41 取消历史跨库验收）：真实 Neton HTTP 和独立 PostgreSQL 16。库存已保留但扣款从未发送，取消后源库按原计划退休。目标的普通和结果槽由合成记录占用，只剩一个补偿槽；旧二进制未能提交激活。复用 `004d5ad` 的 macOS ARM64 debug，目标保留原扣款信封、启动键和取消审计并成功激活。放弃读取激活响应并重启后，同计划取回原回执，源保持拒写，扣款零次，目标库存释放一次。前向迁移全套和容量专项通过；仅增加验收，新轮 Linux 与统一门槛仍待确认。
+
+`3885376` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48309055416/job/148321042143) 和签名候选作业通过。[Backend CI](https://github.com/netonframework/neton/actions/runs/48309055416) 汇总未过，Linux ARM64 传输和 Linux x64 KSP 作业失败。
+
+`9ac1776`（DC-18/DC-26）：Checkout 将已由权威结果推进的命令从待执行容量中排除，保留未到的传输回执，不把未知结果当成完成。真实 Neton HTTP 与 PostgreSQL 16 扣住库存回执：结果提交前新启动被拒，结果提交后原键可入场，原传输回执仍为空；旧二进制此时仍拒绝。容量、前向迁移及备份隔离在下述同一二进制复跑通过。
+
+`db24a3c`、`18782b2`（N12-10 通用串行 Saga）：Saga V011 保存版本、稳定执行意图、已接受的结果和补偿状态。应用定义的流程经三个真实 Neton HTTP 进程与独立 PostgreSQL 验证：扣款和退款提交后均丢失回执，协调器重启后按原身份只查询不重发，退款确认后才释放库存；迟到的相同、错配和矛盾结果不改终态。原生 PostgreSQL 专项 4 项、同套模块测试合计 9 项通过。自动化接入 Linux Durable；尚无通用运维恢复、归档、跨库迁移或全局运行时准入，未把本实现扩充成任意并行流程。
+
+`18782b2`（DC-35 多目标状态）：在同一次受限、已授权且验证当前 writer 的 PostgreSQL 读取中观察固定目标的交付状态，不把交接视为业务成功。四项原生 PostgreSQL 场景覆盖权限复核和锁竞争；真实 Neton HTTP 验证两目标处于不同状态、重启后只补缺失回执、作用域隔离、过期隐藏和失权返回 Unknown。迁移后的权威读已在原生 PostgreSQL 专项验证；不能用此读检测绕过计划的底层记录删除。
+
+`18782b2`（DC-18/DC-33/DC-38）：Durable V038 引入外部上传授权关闭协议；未获精确租户/对象/token 的可信闭合证据前不能暂存或回收。最后一个 owner 解绑共享有界清理预算，预算忙或满不移除引用。真实 PostgreSQL 与 MinIO 验证迟到 PUT、凭据轮换后回收、活跃读者不被删除；生产需提供可信存储侧 verifier，不宣称已有通用 S3/IAM 或分片上传适配。应用 V038 后才启用外部授权，并保持与托管迁移域分离。
+
+上述同一 macOS ARM64 debug 二进制 SHA-256 `11f320119229d9477657ab8aa08d793d5a2b1d1aa0ec377c41f4c9bdf545bc13` 用于三进程串行 Saga、HTTP fan-out、恢复容量、前向迁移、封存备份。另以实际 MinIO 启动的原生测试验证 V038。不提升整行或统一候选状态；新轮 Linux、Windows、发布级性能 A/B 尚未验收。
