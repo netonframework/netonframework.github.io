@@ -8,7 +8,7 @@
 | DC-02 | 本机通过 | 自动 Neton HTTP relay 已验接收提交后发送进程被杀、错配回执不确认；另在发送进程存活时由代理在接收提交后直接断开，同一进程重试原信封并拿到匹配回执，业务只生效一次。 |
 | DC-03 | 本机通过 | 并发重复、提交后回执丢失、订阅者隔离与重启。 |
 | DC-04 | 本机通过 | 两个独立鉴权的 Neton 进程共享 PostgreSQL，以相同消息键和调用键并发接收：不同租户各自落一次业务及独立原回执和别名回执，重启后仍可查；错凭据、跨租户信封和同键异输入均拒绝。过期后只返回已提交原回执，未见过期键不执行。 |
-| DC-05 | 部分 | 两个真实 Neton Outbox worker 验证旧回执不能改写新租约，接收方只生效一次。RESULT 结算和 QUERY 命令交接已验等待行锁跨租约到期，旧 ACK 不确认，新尝试只重投原信封。排空截止后拒绝旧 worker；读取进程强杀后仅回收过期 reader。待验其他入口的停机竞争。 |
+| DC-05 | 部分 | 两个真实 Neton Outbox worker 验证旧回执不能改写新租约，接收方只生效一次。RESULT 结算和 QUERY 命令交接已验等待行锁跨租约到期，旧 ACK 不确认，新尝试只重投原信封。QUERY 已验超时后重投、取消保留原租约且到期后重启接管，原回执与 trace 不变。排空截止后拒绝旧 worker；读取进程强杀后仅回收过期 reader。待验其他入口的停机竞争。 |
 | DC-06 | 本机通过 | 三个真实 Neton 服务和独立 PostgreSQL：库存占用、支付成功分别在提交后丢失回执，协调器保持原状态且未确认。进程重启后用原键查得匹配的权威结果；同一信封重投返回原回执，库存与支付各只生效一次。保留原有支付拒绝后的补偿验收。 |
 | DC-07 | 本机通过 | 补偿失败回滚、结果丢失、重启与耗尽转人工并保留审计。 |
 | DC-08 | 本机通过 | Checkout 验证取消后迟到的库存占用只由匹配的权威结果触发释放。通用串行 Saga 验证扣款已提交但响应丢失时取消；自动 worker 只按原键查证。退款已提交后强杀协调器，重启只查原退款，随后只释放一次库存；取消原回执可查，迟到扣款结果不改终态。 |
@@ -589,3 +589,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `87a0ffa`（DC-21）：恢复后对账在表锁保护下核对完整的 ALWAYS、语句级 BEFORE 写入封存，而不是只核对触发器名称和函数。真实 PostgreSQL 和 Neton HTTP 证实旧版会接受仅覆盖 INSERT 的同名封存并写入证据；修复后，缺少事件及 UPDATE 限制列两种不完整封存均返回 UNKNOWN，不发起对端请求，不改原状态。恢复完整封存后，撤权、并发结算、重启及二次恢复仍通过。macOS ARM64 fixture SHA-256 `1676bf0caa088d3cd55e11e38df97102285bd4c94c64b58300ad62049c2b6637`，备份隔离、恢复容量、持久追踪、历史对账四组通过。`763ea63` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48421598234/job/148724031469) 已通过上轮两项回归；同轮独立 PostgreSQL 门槛遇 Maven Central 429，另有 Linux x64 KSP 与参考发布失败、签名候选取消，汇总未过。
 
 `36ff019`（N12-05/DC-30）：COMMAND HTTP 传输新增默认关闭的逐次诊断，派发和查询分别记录耗时、响应分类，以及存在时的持久 trace 和本次 span；没有凭据、载荷、业务键及回执原文，传输分类不宣称本地结算。真实 Neton HTTP 与 PostgreSQL 验证 QUERY 重启后复用原 trace、尝试 span 独立，传播关闭时对端无 trace 头；错配的终态回执仍不写入，logger 在终态响应处抛异常不影响合法结算。CALLBACK 切库后重投仍关联原 trace，日志 span 与线上一致。macOS ARM64 fixture SHA-256 `b1aeb1b67d41af825001775332a1a1deabb84e6fb3fee6d8bf34dcfc51145d71`，QUERY、CALLBACK、备份隔离、恢复容量和 Outbox 持久追踪五组通过。未对 COMMAND 单独注入超时或取消，也不替代统一候选性能验收。`87a0ffa` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48426576545/job/148741678227) 三次在解析 Kotlin 依赖时遇 Maven Central 429，测试未运行；签名候选作业成功，汇总未过。
+
+`6923f9f`（N12-05/DC-05/DC-30）：真实 Neton HTTP 接收端提交原交接回执，代理保留应答。分别等待真实发送超时、通过受独立凭据保护的测试入口取消并等待 worker；日志准确分类 TIMEOUT 和 CANCELLED。超时后自动重投；取消保持原 token、租约和尝试数，不写成功回执，按 PostgreSQL 原期限到期后重启接管。第二次交接前仍无终态，重投持有原信封和回执、同 trace 不同 span；接收端业务只生效一次。macOS ARM64 fixture SHA-256 `07df79303dad8abe0ca2af3446e5067d2df6121ca49dc94b567169b0ebb96cd9`，QUERY、CALLBACK、备份隔离、Outbox 持久追踪和恢复容量五组通过。`36ff019` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48431958453) 已确认 Linux Durable 与签名候选作业通过，不代表本轮或统一候选验收。
