@@ -52,7 +52,7 @@
 | DC-46 | 本机通过 | 已获共享 gate 的旧批次跨期限仍能提交，接管尝试有界拒绝；接管成功后旧 token 重启仍不能写，新控制者能查原回执。 |
 | DC-47 | 部分 | 已实测新批次使旧核验失效、并发激活拒绝和旧控制者不能重核。通用串行 Saga 的迟到结果已按 writer 代次检查，退休源不能接受，激活目标只接受原身份的证据；其余迁移入口和统一候选仍待验。 |
 | DC-48 | 本机通过 | 两个控制者经真实 Neton HTTP 竞争三套 PostgreSQL 库，只有原计划绑定的目标能打开，另一预留目标拒绝；激活提交后丢回执、重启且控制权过期时仍能按原计划查回，源库不能重开。前置条件是资源已冻结。 |
-| DC-49 | 部分 | 目标库已验独占有界拒绝和禁止升级，checkout 已验排空后 RESULT 证据跨库接管；仍需通用迁移入口的一致门槛。 |
+| DC-49 | 部分 | 目标批次已验独占有界拒绝和禁止升级；通用串行 Saga 的冻结在共享锁持续持有时也已验返回可重试忙碌，不改阶段、原期限或预留。释放后仍按原计划继续。Checkout 已验排空后 RESULT 证据跨库接管；通用 Saga 的截止后短证据接续和统一候选仍待验。 |
 | DC-50 | 本机通过 | 目标库批次数据、固定回执、游标与 manifest 版本原子提交；同 token 并发、提交前强杀、提交后响应丢失、异摘要冲突，以及旧核验无法激活均已验证。跨库目标唯一绑定和生产激活属于独立门槛。 |
 | DC-51 | 部分 | 两套 PostgreSQL 与两套真实 MinIO 验证过期控制者在完成外部复制后仍不能提交，未绑定的复制对象可回收；未覆盖外部直传、分片上传或所有权跨资源转移。 |
 | DC-52 | 本机通过 | 原目标按同一计划查回原激活回执。同名新库登记新 incarnation/epoch 并核验 manifest 后，旧退休凭据仍不能激活新库；新库保持 FROZEN，无激活回执或写入开放。 |
@@ -775,3 +775,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `fbf9cb0`（N12-02 构建门槛）：POSIX KSP 仅在 `clean` 调用现有 Maven Central 429 限次重试；仅在任务未开始且明确依赖解析限流时生效。其余四个阶段和 Windows 不重试，原有生成内容、二进制与执行断言不变。11 项验证测试通过；同提交干净工作树 macOS ARM64 `clean`、`no-op`、`add`、`modify`、`delete` 全部构建并原生执行成功。Linux ARM64 重验待 CI。另复核 `a6d436e` 的 [Linux Durable 作业](https://github.com/netonframework/neton/actions/runs/48874676720/job/150300123818)，固定源码版 MinIO、真实联合切换和分片强杀恢复三个步骤均通过；这是旧提交的证据，不计为统一候选通过。
 
 `ef85620`（DC-34/DC-41/DC-50）：联合切换的业务预留适配复用 Durable 映射与批次事务。两个分区旧 ID 均为 `42`，映射、业务行、批次回执和检查点同进退；错绑目标 UUID 时开放失败。真实源库退休，目标首笔领取提交后未读取 HTTP 回应就强杀，重启按原键保留原目标 UUID 与领取回执，没有重复效果。macOS ARM64 已发布依赖模式 fixture SHA-256 `32d342960093e096d8f64a223c41ffab6808a93a191eb4659b8af789ea3c617c`，定点、批次和 PostgreSQL/MinIO/Saga 联合套件均通过。Linux 联合门槛新增该领取标记。另外 `e6a51f9` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48875262199/job/150302152077) 已实跑并通过直传、分片和联合切换；`fbf9cb0` 的 Linux ARM64 KSP 交叉构建也已通过，原生执行与汇总未据此标记通过。
+
+`0172f7b`（DC-49）：串行 Saga 维护使用 PostgreSQL 非阻塞独占 scope lock，保持部署更紧的语句与锁等待上限。真实 Neton HTTP 下，旧实现遇持续共享锁返回 500；新版明确返回 `503 MAINTENANCE_BUSY`，不写排空阶段、截止时间或预留；共享锁释放后原计划正常冻结和切换。macOS ARM64 已发布依赖模式 fixture SHA-256 `ecd916feb033ef8953e16e0acf928b388b48b9b5edac6a6376042e9afcdffb76`，15 项真实 PostgreSQL 原生 Saga 用例及完整 PostgreSQL/MinIO 联合套件通过，Linux 联合门槛要求该执行标记。此轮不证明通用 Saga 已可在排空截止后持久接纳迟到 RESULT。
