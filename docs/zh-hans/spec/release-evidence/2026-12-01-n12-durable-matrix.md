@@ -37,7 +37,7 @@
 | DC-31 | 部分 | `SagaCancellation` 已复用 Durable 管理命令存储，三服务 Checkout 验证取消丢响应后的原回执查证。补偿恢复可只读查证已接受与确定拒绝的原决定，重复或异参不重执行，重启和跨库后仍可查。未知命令、失权源端和无权限请求不伪造业务决定。任意 Saga 流程恢复仍未覆盖。 |
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。经 broker 的分片挂接和解绑已验证精确 owner、上传令牌与存储命名空间，以及回滚后防回收；其他 profile 和跨平台门槛仍未验收。 |
-| DC-34 | 部分 | 目标 PostgreSQL 事务已验两个资源的相同旧 ID 映射到不同 UUID、原外部幂等键保留、批次重试不重复导入；实际源库退休、目标首轮领取仍待验。 |
+| DC-34 | 本机通过 | 真实 Neton HTTP 与独立 PostgreSQL 验证两个旧资源的 ID `42` 映射到不同目标 UUID，保留原外部键，批次回滚不留映射、重放不重复导入。错映射阻止目标开放；源库退休后拒绝写入，目标首次领取提交丢响应，重启按原键返回同一回执；两个资源各只留一条领取记录。限于显式应用适配，不宣称任意业务表自动迁移。 |
 | DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。多目标 Outbox 读取已验一次快照、过期和 fail-closed；通用串行 Saga 状态和原键经目标 writer 门读取，错证明返回 Unknown，撤权返回 Forbidden。统一候选仍待验。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、回执丢失查证及重鉴权均以真实 HTTP/PostgreSQL 验证。查询等待期间撤权不会交付旧结果；新命令在决定前或提交前撤权时，动作、键和审计一并回滚。重新授权后原键只生效一次。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
@@ -773,3 +773,5 @@ macOS ARM64 debug 同一构建（SHA-256 `eea11c844c4b1368848dfe9e2439045b29d505
 `6f46593`（DC-21/DC-33/DC-38）：真实 `pg_dump`/恢复隔离脚本复制了已到期的直传记录与真实 MinIO 闭合凭证。恢复库即便记录已到复核时间，也不能排程、结算或删除共享 MinIO 对象，原库恢复 worker 后仍按原键回收。macOS ARM64 已发布依赖模式 fixture SHA-256 `16a48b869d565df9d16f522eab11f7b9671c54f2f4df7c7482fdabba0bf83f6e`，定点用例及完整对象与 Saga 联合套件通过；Linux 必跑项要求实际恢复用例标记。`a6d436e` 的 [Backend CI](https://github.com/netonframework/neton/actions/runs/48874676720) Windows Reference 通过；Linux ARM64 传输和 KSP clean 的保留日志均确认在 Maven Central 依赖解析阶段遇 429，相关验收未执行，不计为通过。
 
 `fbf9cb0`（N12-02 构建门槛）：POSIX KSP 仅在 `clean` 调用现有 Maven Central 429 限次重试；仅在任务未开始且明确依赖解析限流时生效。其余四个阶段和 Windows 不重试，原有生成内容、二进制与执行断言不变。11 项验证测试通过；同提交干净工作树 macOS ARM64 `clean`、`no-op`、`add`、`modify`、`delete` 全部构建并原生执行成功。Linux ARM64 重验待 CI。另复核 `a6d436e` 的 [Linux Durable 作业](https://github.com/netonframework/neton/actions/runs/48874676720/job/150300123818)，固定源码版 MinIO、真实联合切换和分片强杀恢复三个步骤均通过；这是旧提交的证据，不计为统一候选通过。
+
+`ef85620`（DC-34/DC-41/DC-50）：联合切换的业务预留适配复用 Durable 映射与批次事务。两个分区旧 ID 均为 `42`，映射、业务行、批次回执和检查点同进退；错绑目标 UUID 时开放失败。真实源库退休，目标首笔领取提交后未读取 HTTP 回应就强杀，重启按原键保留原目标 UUID 与领取回执，没有重复效果。macOS ARM64 已发布依赖模式 fixture SHA-256 `32d342960093e096d8f64a223c41ffab6808a93a191eb4659b8af789ea3c617c`，定点、批次和 PostgreSQL/MinIO/Saga 联合套件均通过。Linux 联合门槛新增该领取标记。另外 `e6a51f9` 的 [Linux Durable](https://github.com/netonframework/neton/actions/runs/48875262199/job/150302152077) 已实跑并通过直传、分片和联合切换；`fbf9cb0` 的 Linux ARM64 KSP 交叉构建也已通过，原生执行与汇总未据此标记通过。
