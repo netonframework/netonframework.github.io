@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-35/40/41/51（`905c1870`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、双 MinIO）：旧二进制传错激活组仍返回 PENDING。修复后 Inbox/RESULT、Outbox 和外部载荷权威路由区分独立迁移与部署固定的组摘要；缺组或错组不能以历史回执取得权威。组内已存在的原键、错组缺失键均 UNKNOWN；Outbox 错组提交拒绝，正确组查该键 NOT_FOUND、查原键返回原 operation。闭合外部载荷激活提交丢响应后重启，缺组和错组读取 UNKNOWN，原组按 owner 取回原内容。另验独立 RESULT A→B→C、混合载荷与 RESULT 池、Outbox、活跃串行 Saga 同组恢复、备份隔离、投递追踪与容量释放，及 Inbox、Outbox 复制、CALLBACK 和 HTTP fan-out 回归。仅本机证据，不代表组内单成员可独立再次迁移或已通过签名候选验收。
+
 DC-18/21/40/41/50（`78d5bbfd`，macOS ARM64 原生 Neton HTTP）：V069 独立 RESULT 池 A→B→C，三套 PostgreSQL、三个作用域（含空成员）、两笔满额占用。B 关闭其中一个成员失败时整笔回滚，无新控制记录，原三成员仍开放。重试冻结后丢响应并杀控制进程，按原激活回执重建控制器得到同一计划，换 offer 拒绝；原路由 UNKNOWN，A、B 拒写。C 凭 B 退役证明激活，按原回执和原消息交接，A/B/C 业务次数分别 1/0/1，两个原占用仅在 C 确认释放。B 的 pg_dump/pg_restore 比对两轮证据并验证隔离。另验 V059 两库、共享池停机及双 MinIO 混合载荷、Outbox、Saga 同组切换。fixture SHA-256 `6c4b2e70910d0cb71f9ce25648c4dce632b5d20ee766a9a98a40454580064c9c`。不允许仅凭组内单成员激活证明再次冻结。
 
 DC-18/21/50/54（`4f0c6491`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、双 MinIO）：旧版在预留键被改写、切换后父事件缺失时均误返 200。修复后改写预留键或将父事件改为扇出成员均返回 503，提交、信封、预留和业务表均为空；普通名额满载时改写子载荷也返回 503，不占用预留、不执行业务。目标库缺父事件时拒绝兑换，还原后以原子任务 ID 兑换，重复请求无第二次效果。满载竞争、恢复隔离与跨库切换、原键事务、复制、追踪、HTTP 扇出、混合载荷与 RESULT 池及 Saga 联合迁移 7 组通过。fixture SHA-256 `400f3fcb444a7f565883de116b5426537c0cf8e49e588799892e933f66b40c83`。限于 PostgreSQL 逻辑名额，不代表磁盘预留或跨平台统一验收。
