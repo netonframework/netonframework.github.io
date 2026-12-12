@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-35/18/21/39/41/51、N12-05（`0d3ed130`，macOS ARM64）：原生 Durable/Saga 测试及真实 HTTP + 独立 PostgreSQL 验证多目标 EVENT、COMMAND 与串行 Saga 等待。首次快照后进入下一轮才提交最后一个 RESULT，丢 ACK 仍读到两个终态；备用库不返回权威成员，切换后保留原 operation，等待撤权不返回成员或结果。Saga 本地及权威等待超时不返缓存，撤权拒绝，恢复补偿后重读原实例。嵌套与无追踪投递隔离，QUERY、CALLBACK 备份隔离和 RESULT 全套通过。`durable_result_pool_group.py --mixed`（双 MinIO，fixture SHA-256 `cb927105ea7420130608b8f2ce43046ab43563bc20a88cbf7c89b81e4baaa5fa`）重验混合组原预留、版本、owner、审计、激活回执和恢复隔离。未覆盖整组二次迁移，非统一签名候选。
+
 DC-13/27/29/35/41/51（`91c5d409`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、真实 MinIO）：完整 durable_payload.py、durable_legacy_outbox.py 及 durable_payload_joint_drain.py --with-saga 通过。旧业务表与载荷目录同事务撤权；旧 Outbox 复制及激活在返回后提交前强杀，竞争控制者拒绝，原计划恢复后旧代次无投递。修复联合迁移验收重启未配置原激活组摘要导致的 503，普通和 owner 绑定两种读路径缺失、错误摘要均拒绝，正确摘要读回原对象；未放宽生产校验。仅覆盖一次性测试环境，非生产撤权证明或统一候选。
 
 DC-21/31/39/49（`d70e1eca`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、MinIO）：激活后按原命令类型、域、操作者和命令键读取取消、恢复和归档决定，无需回执 ID。错误类型不命中；备用、退休或还原隔离库不提供权威决定。移除登记曾误报 404，修复后缺登记和缺审计均为 503 Unknown。manual、migrate、迟到 RESULT 两种先后顺序与 result_pool_group --mixed 通过；包含中断后原计划恢复、原键可查、无重复执行。
@@ -130,7 +132,7 @@ DC-18（`127ccba6`，macOS 原生 Neton HTTP + PostgreSQL）：实测修复前�
 | DC-32 | 本机通过 | 定时器续期、撤销、触发事务强杀、重启重领已实测；三服务 checkout 的 timeout 只持久化查询意图，进程重启后以原键查权威结果，不重发。 |
 | DC-33 | 部分 | 真实 MinIO：引用先获锁则回收被拒，`RETIRING` 先提交则拒绝附加；物理删除后强杀，重启后后台自行重试原 key。经 broker 的分片挂接和解绑已验证精确 owner、上传令牌与存储命名空间，以及回滚后防回收；其他 profile 和跨平台门槛仍未验收。 |
 | DC-34 | 本机通过 | 真实 Neton HTTP 与独立 PostgreSQL 验证两个旧资源的 ID `42` 映射到不同目标 UUID，保留原外部键，批次回滚不留映射、重放不重复导入。错映射阻止目标开放；源库退休后拒绝写入，目标首次领取提交丢响应，重启按原键返回同一回执；两个资源各只留一条领取记录。限于显式应用适配，不宣称任意业务表自动迁移。 |
-| DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。多目标 Outbox 读取已验一次快照、过期和 fail-closed；通用串行 Saga 状态和原键经目标 writer 门读取，错证明返回 Unknown，撤权返回 Forbidden。统一候选仍待验。 |
+| DC-35 | 部分 | 单目标 Outbox 已验同快照状态/回执、域隔离、等待重读、撤权及过期保护；`EVENT/NONE` 不返回业务成功。多目标 Outbox 已验同快照、等待重读、过期和撤权；串行 Saga 本地及权威端已验补偿终态等待、复核和超时；通用串行 Saga 状态和原键经目标 writer 门读取，错证明返回 Unknown，撤权返回 Forbidden。统一候选仍待验。 |
 | DC-36 | 本机通过 | 首次同键并发、异参冲突、回执丢失查证及重鉴权均以真实 HTTP/PostgreSQL 验证。查询等待期间撤权不会交付旧结果；新命令在决定前或提交前撤权时，动作、键和审计一并回滚。重新授权后原键只生效一次。 |
 | DC-37 | 本机通过 | 续期/重领后旧版本或旧 token 不能推进状态；重建 owner 后复用 generation 不复用 incarnation；取消与触发并发由同一 owner 锁裁决。 |
 | DC-38 | 部分 | 已验读租约和每租户 100 条未结清上传门槛。已验证外部 PUT 的可信关闭、经 broker 的 MinIO 分片终止与 owner 绑定；完成申请先核对持久分片回执，错清单不进入未结算状态。重启后的后台任务可复核到期直传并回收已证明闭合的对象，缺证明的对象继续占名额、不阻塞其他对象；分片个别中止失败也不阻塞其他回收。不凭缺失、过期或删除推断静止。通用生产凭据适配和统一候选仍待验。 |
