@@ -2,7 +2,9 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
-最新增量 `6109657`（DC-33/DC-38/DC-41/DC-50）：V065 在真实 Neton HTTP、PostgreSQL 16.9 与 MinIO `9e49d5e` 验证分片 Create / Abort 已到达存储但回复丢失。没有原执行端的独立静止证明、出现多个上传 ID 或只收到普通 404 都不结算；后台重启后只查原操作，不重发 Create / Abort。经证明从未创建的预约可关闭，不生成虚假上传 ID。未知 PART 仍保守关闭，生产侧需接入可信证明，不宣称通用 AWS/IAM 适配。macOS ARM64 fixture SHA-256 `a3f112d9478fb5fe94fb125dd06560dabee95091f707ebd9615653ce38c76275` 的完整对象与 Saga 门槛通过；联合切换确定性注入源和目标控制租约过期，接管后原 RESULT 只结算一次。存储原生测试 66 项通过。上一轮 [Backend CI](https://github.com/netonframework/neton/actions/runs/48931614691) 的 Linux Durable HTTP 门槛通过，汇总未过：补齐了数据库 ABI 的两个既有签名（三个驱动均通过严格 ABI 校验）；Linux 参考构建三次收到 Maven Central 429，未运行，单作业重跑未获接受。统一签名候选仍待验。
+`7301ae7`（DC-21/DC-35/DC-41/DC-44/DC-50/DC-51/DC-53）：V066/V067 把一个托管不可变键与 owner 直传、受控分片的精确版本纳入同一冻结清单，与 Outbox 和活跃 Saga 同组。真实 Neton HTTP、独立 PostgreSQL 16.9 与两套 MinIO `9e49d5e` 验证：缺少或错配隔离证明不能发布；精确版本 GET 失败不可回退到最新版本；漏复制托管对象不能封存或退役。批次及激活回复丢失后，重启查回原绑定、owner 和回执，不重复制、不重复执行，Saga 最后开放。备份隔离和旧版精确清单回归通过。macOS ARM64 fixture SHA-256 `1fe734e55fc725e150fed932df75b1e5c4de00e4fea0eebbbd7bc3da4fef811a` 的完整对象与 Saga 门槛通过。统一签名候选及 A→B→C 多跳权威续接仍待验。
+
+`6109657`（DC-33/DC-38/DC-41/DC-50）：V065 在真实 Neton HTTP、PostgreSQL 16.9 与 MinIO `9e49d5e` 验证分片 Create / Abort 已到达存储但回复丢失。没有原执行端的独立静止证明、出现多个上传 ID 或只收到普通 404 都不结算；后台重启后只查原操作，不重发 Create / Abort。经证明从未创建的预约可关闭，不生成虚假上传 ID。未知 PART 仍保守关闭，生产侧需接入可信证明，不宣称通用 AWS/IAM 适配。macOS ARM64 fixture SHA-256 `a3f112d9478fb5fe94fb125dd06560dabee95091f707ebd9615653ce38c76275` 的完整对象与 Saga 门槛通过；联合切换确定性注入源和目标控制租约过期，接管后原 RESULT 只结算一次。存储原生测试 66 项通过。上一轮 [Backend CI](https://github.com/netonframework/neton/actions/runs/48931614691) 的 Linux Durable HTTP 门槛通过，汇总未过：补齐了数据库 ABI 的两个既有签名（三个驱动均通过严格 ABI 校验）；Linux 参考构建三次收到 Maven Central 429，未运行，单作业重跑未获接受。[新一轮 Linux PostgreSQL](https://github.com/netonframework/neton/actions/runs/49016326545/job/150767217734) 同样在 Maven Central 下载阶段收到 429，未执行验收。统一签名候选仍待验。
 
 | ID | 状态 | 已有证据或下一项缺口 |
 |---|---|---|
