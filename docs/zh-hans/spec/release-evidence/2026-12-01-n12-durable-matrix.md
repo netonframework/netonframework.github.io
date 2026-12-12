@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-29/33/38/54（`c4b7543d`，macOS 原生 Neton HTTP、独立 PostgreSQL、MinIO）：用 BEFORE 触发器跳过实际行写入，修复前复现业务/提交键/信封为 `1|1|0`、载荷状态/引用数为 `LIVE|0`。修复后即使业务捕获 Outbox 准入异常，仍回滚到 `0|0|0`，原键可重新提交。普通、版本化直传、版本化分片分别跳过引用插入和 LIVE 更新，均拒绝并保持 `STAGED|0`；解除故障后可按原句柄挂接，版本化重放及精确回收通过。另验续租、上传容量、Outbox 追踪与预留、双 MinIO 联合切换。此轮防止新写入不完整，不自动修复历史数据。fixture SHA-256 `73c52708112bc9911790516f00accfd395070be6fd1cd6028d1319271f29e7cb`。
+
 DC-20/42/54（`6486b379`，macOS 原生 Neton HTTP、PostgreSQL、MinIO）：同步 Inbox 效果、已准备 Outbox 和载荷引用的嵌套 JOIN 写入失败，即使调用者捕获异常继续执行，仍在最外层 COMMIT 前按原错误回滚；业务、原键、回执、信封和引用均无残留，原键可重试。未准入的过期请求仍可单独处理。另通过异步 Inbox、双 MinIO 联合切换、数据库 112 项原生测试及三种数据库驱动的 ABI 检查；不代表 MySQL/SQLite 已完成 Durable 实库验收。fixture SHA-256 `f69eb3560ac0842e5dac06b64ad098ea11290a9a55229eee654a3dd98e8be842`。
 
 DC-05/14/18/23（`e515f2a5`，macOS 原生 Neton HTTP、独立 PostgreSQL）：在记账后取消 Inbox worker，即使处理器吞掉取消返回成功或抛业务拒绝，仍回滚业务，保留原 RECEIVED、结果绑定和既有决定租约；真实数据库原生测试另验 RESULT 已入事务而 sink 吞取消时全部回滚。重启按原键完成，再于远端提交后取消 RESULT worker，原租约到期后仅重投原回执，trace 不变、span 更新，业务只生效一次。两个作用域共享最后一个名额，取消、别名重放、重启和丢 ACK 均不退名额，原确认后才允许另一原键进入。另通过 RESULT 跨库与双 MinIO 联合切换。fixture SHA-256 `159dcffb48f7009c3c55d98184489cdce20227d56c4dd3bc7cc3452a2af2b68a`。
