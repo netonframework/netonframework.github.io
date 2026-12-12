@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+`08af84fc`（DC-18/DC-21/DC-23/DC-40、N12-05）：真实 Neton HTTP、独立 PostgreSQL 上，`durable_result_pool_group.py` 两成员与 `--mixed` 三成员（含两套 MinIO）均分别备份待激活和已激活的目标，恢复到空库并在导入事务内封存。V057/V059 六表逐一拒绝 INSERT、UPDATE、DELETE、TRUNCATE，原清单、批次、名额和回执留存；恢复实例拒绝复制、开放和权威确认，未观察到重投或业务生效。原目标满池仍拒绝新键，原 ACK 才释放名额。两个作用域首次接受的 trace 和父 span 跨库保留，重投与首次投递共三个不同网络 span，目标日志与报文相符。macOS ARM64 fixture SHA-256 `c596f75963a8241ef906c735e1653b6b8545d8c9b06d549b2916c00fa1e074b7`。仅覆盖按既定流程封存的恢复库，非统一签名候选。
+
 `0f267eca`（DC-18/DC-21/DC-35/DC-39/DC-40/DC-41/DC-51）：`durable_result_pool_group.py --mixed` 通过真实 Neton HTTP、独立 PostgreSQL 和两套 MinIO 将整池 RESULT、事件 Outbox、混合载荷（托管键、直传和分片精确版本）绑定到活跃串行 Saga 同一组。删减成员不能固定清单，部分开放不能启动协调器。激活回复丢失后按原计划恢复，原对象绑定、owner、命令键及成员审计仍可查；备份不能取得写权。通过 PostgreSQL 确认目标四个 worker 阻塞后，满池拒绝新键，原回执可查，放行后不重复执行业务，原 ACK 释放名额。两成员与三成员用例在同一 macOS ARM64 fixture SHA-256 `32aa9f549e25ab8b2c7417b0192a94d4c0284e93c7a59002bd077067eb9f07f2` 上通过。未验同池二次迁移或统一签名候选。
 
 `9f0e3945`（DC-18/DC-35/DC-39/DC-40/DC-41）：`durable_result_pool_group.py` 使用真实 Neton HTTP 和独立 PostgreSQL 16.9，把共享 RESULT 整池与事件 Outbox 作为活跃串行 Saga 的同组依赖。错组、单独开放、缺少对端退役证明均被拒绝。激活提交后丢回复并强杀，重启且对端不可达时查回原激活回执；三个作用域（含空成员）、两个原名额一起开放，原回执查询由 UNKNOWN 到 PENDING 再到 CONFIRMED。旧库拒写，原报文重投，两笔业务各执行一次，原 ACK 才释放名额。协调器最后开放并持久审计各成员回执。macOS ARM64 fixture SHA-256 `5b3239ea3119c7e5d1c6b9da658462b6dd68bf3f2b433709f7393a8bae8d8545`。不含同池二次迁移或同组 MinIO 验收，不替代统一签名候选。
