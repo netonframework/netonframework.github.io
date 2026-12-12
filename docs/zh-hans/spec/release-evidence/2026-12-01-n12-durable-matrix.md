@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-11/30/35（`f7283dea`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、双 MinIO）：将发送方计划完整性校验接入后台发送和轮询的领取事务。实测先交接一条 QUERY 并停止 worker，再破坏该计划和另一待发送计划的提交摘要。旧版隔离 0 条；修复后两条均为 NEEDS_ATTENTION / PLAN_INTEGRITY，无租约和 token，尝试数分别保持 1 和 0，原回执不变，提交后收到两次告警。HTTP 转发前记录到的只有正常命令，进程重启后仅轮询正常命令。完整 QUERY、CALLBACK 扇出、发送方结果、HTTP 扇出及混合载荷与 RESULT 池、Outbox、Saga 联合迁移 5 组通过。fixture SHA-256 `a7634994fd8fca74019f4c0716e41ccdbbe6771f0c1d140488a1d50647ffaa09`。不自动修复损坏计划，不替代跨平台及发布级性能验收。
+
 DC-29/30/35/40/50（`09c525c3`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、双 MinIO）：补上上一轮仅凭原键不核验目标集合的缺口。旧构建两目标缺一仍返回原 ID；修复后缺一或等量替换消息 ID，原键与结果状态均 UNKNOWN。CALLBACK 挂接后只改金额，原键 UNKNOWN，还原后仍为原 ID；冻结后移除一个 QUERY 目标，manifest 返回 409，还原后摘要不变。复用原注册摘要，未新增存储。原键、Outbox 复制、发送方结果、HTTP 扇出、CALLBACK、QUERY、混合载荷与 RESULT 池及 Saga 联合迁移 7 组通过，包含取消、超时、追踪与恢复隔离。fixture SHA-256 `3e1515cd75ea942f0f0719470752ae48455042d0b01ed885dc9b5796f7554670`。未计入统一签名候选。
 
 DC-29/30/35/40/50（`245b692f`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、双 MinIO）：修复前移除历史信封后仍返回操作 ID；一键缺信封、另一键同时有信封和结果计划时总数相抵，仍生成迁移摘要。修复后孤键查询 UNKNOWN、同请求重放 503，业务/键/信封保持 `1|1|0`；还原原信封后按原 ID 重放仍为 `1|1|1`。混叠清单返回 409，还原后摘要一致。合法纯结果计划切换前后按键查回原 ID；两目标缺一时带原请求重新注册返回 503，仅凭键不证明目标集合完整。另验状态、预留、HTTP 与 CALLBACK 多目标、追踪、备份隔离及 RESULT 池、Outbox、混合载荷与活跃 Saga 联合迁移。10 组通过，未替代统一签名候选。fixture SHA-256 `dadffcc75ad673dd76b2085e3650f8d62df95af5963d757b4817f162bde94762`。
