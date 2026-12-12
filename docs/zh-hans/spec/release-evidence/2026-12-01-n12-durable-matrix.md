@@ -6,6 +6,8 @@
 
 `6109657`（DC-33/DC-38/DC-41/DC-50）：V065 在真实 Neton HTTP、PostgreSQL 16.9 与 MinIO `9e49d5e` 验证分片 Create / Abort 已到达存储但回复丢失。没有原执行端的独立静止证明、出现多个上传 ID 或只收到普通 404 都不结算；后台重启后只查原操作，不重发 Create / Abort。经证明从未创建的预约可关闭，不生成虚假上传 ID。未知 PART 仍保守关闭，生产侧需接入可信证明，不宣称通用 AWS/IAM 适配。macOS ARM64 fixture SHA-256 `a3f112d9478fb5fe94fb125dd06560dabee95091f707ebd9615653ce38c76275` 的完整对象与 Saga 门槛通过；联合切换确定性注入源和目标控制租约过期，接管后原 RESULT 只结算一次。存储原生测试 66 项通过。上一轮 [Backend CI](https://github.com/netonframework/neton/actions/runs/48931614691) 的 Linux Durable HTTP 门槛通过，汇总未过：补齐了数据库 ABI 的两个既有签名（三个驱动均通过严格 ABI 校验）；Linux 参考构建三次收到 Maven Central 429，未运行，单作业重跑未获接受。[新一轮 Linux PostgreSQL](https://github.com/netonframework/neton/actions/runs/49016326545/job/150767217734) 同样在 Maven Central 下载阶段收到 429，未执行验收。统一签名候选仍待验。
 
+`a051926`（DC-33/DC-38）：V068 对每次受跟踪的分片 PUT 持久化独立尝试 ID。真实 Neton HTTP、PostgreSQL 16.9 与 MinIO 验证：未到期、缺证明、错误尝试或分片号均不能触发 Abort；正确静止证明与原上传的 Abort 声明原子提交。Abort 成功但回复丢失并重启后，只查证原上传 ID 并结算，不重发 PUT 或 Abort。双进程用例中，旧进程仍活着，成功 Part 回复在原上传关闭后才送达，返回 409，不生成回执或重开上传；正常复用分片号仍使用新尝试 ID。macOS ARM64 fixture SHA-256 `9b813157666475697436471a7f20339f939d1e74c76d14116178534ff758b7d5` 的完整对象和 Saga 门槛、旧版 broker 回归通过。此证据只覆盖启用 V068 的私有 broker，不替代统一签名候选。
+
 | ID | 状态 | 已有证据或下一项缺口 |
 |---|---|---|
 | DC-01 | 本机通过 | 生产者在提交前后被杀；业务与 Outbox 状态被独立连接核对。 |
