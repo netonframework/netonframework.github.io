@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+N12-05、DC-18/33/38/41/51/54（`233eeb7a`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、MinIO）：复现嵌套投递中未追踪流程错误继承外层 traceparent；修复后首次发送和查询均隔离，外层关联恢复，完整 serial_saga_runtime.py 通过（持续竞争三进程完成 81 条补偿）。multipart_lifecycle 与 multipart_version 验证 Abort 503、查证反复失败仍回收另 10 个上传，强杀重启不盲重放，保留原未决上传和在用对象；原版本回收不删替代版本。outbox_continuation 与 reservation_capacity 验证子键已占时父事务回滚、满载两实例并发兑换原 ID 仅一次业务效果。--with-mixed-frozen-saga-group 联合迁移通过，协调器最后开放。非发布级性能证明。
+
 DC-29/30/42/54（`1a59f53f`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：本地与权威 Outbox 共用的 `EnlistedSenderCommands.register` 接入预备事务。真实切换后验证原计划重放不重执行业务、缺证明或停写不回退、子协程及逃逸拒绝、嵌套 JOIN 后外层回滚不留键、登记与双 CALLBACK 及业务效果同提交、丢响应重启按原键查回且异参冲突。callback_fanout、dc30_sender_results、dc30_http_fanout、query_command 完整通过，含 QUERY/CALLBACK 备份隔离；不代表任意驱动或全部写入口已验。
 
 DC-14/18/23/42/54（`62c11d98`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：普通 RESULT 队列 256/4096 满载时，sink 捕获入队异常原先均误提交 `7|1`，修复后均为 `0|0`，释放名额后原回执重试仅一次业务效果和一次回传。原生同步/异步 Inbox 两测通过，含同事务捕获错误后再次成功入队仍整体回滚。完整 result_outbox、result_pool、rejection、inbox_migration 与包含双 MinIO 的 result_pool_group --mixed 通过；非统一签名候选。
