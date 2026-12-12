@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-14/18/39/40/41/48/50（`70d94c08`，macOS ARM64）：独立 PostgreSQL 上单作用域 COMMITTED、ASYNC Inbox 在仅占位、复制完但未验、撤销核验、游标错位、任一端摘要漂移时拒绝退役，源无退役回执、两侧仍封闭；错组读取和通用批次退役均拒绝。恢复原数据按原计划切换，待处理消息仅执行一次，激活后重试退役不访问目标。真实 Neton HTTP 完整 `durable_result_outbox.py` 通过，包括 256/4096 满载、并发预留、丢 ACK、原 trace、损坏证据隔离和切换后并发重放保留原审计。另回归权威查询、Outbox 复制、共享池三库接续及 `durable_result_pool_group.py --mixed`（活跃 Saga、Outbox、共享 RESULT 池、两套 MinIO），不替代签名候选验收。
+
 N12-05、DC-14/18/40/41/48/51（`42e9171a`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、真实 MinIO）：旧构建在共享 RESULT 池目标核验被撤销后仍返回 200 并退役。现目标独占迁移锁内复核当前版本、全成员清单与所需占用，源退役事务内核对原配置、成员、清单和实际占用。撤销核验、目标锁忙、任一端待处理回执的 trace 漂移、仅计划退役均返回 409，源 FROZEN、零退役回执、两个原占用不变。按原计划重验后切换，激活后重试退役仍返回原回执；三库接续同样拒绝仅计划退役。组迁移错组不得退役，含 Outbox、混合载荷、活跃 Saga 的组合实测已执行业务只重投 RESULT，另一条 RECEIVED 在目标沿用原 trace 执行一次，业务 span 与发送 span 分离。首次接收偶发 503 后改用库内屏障固定后台首次扫描时序，未加重试或放宽 202；独立及并行复跑通过。另回归共享池、Inbox 迁移及 Outbox 复制。非跨库原子提交，未替代签名候选验收。
 
 N12-05、DC-05/14/18/23/30/41（`e14a4634`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：V037 可选本地业务追踪，异步 Inbox、QUERY、CALLBACK 在事务内以首条已提交接收记录的 trace 绑定 LogContext，每次业务尝试分配独立 span，不携带用户或请求 ID。成功与拒绝路径取消后回滚，重启保留原预留，业务尝试、接收和 RESULT 网络尝试 span 不重复；RESULT 丢回执跨库重投未重执业务。QUERY 收到不同 trace 的重复请求后强杀重启仍用首条 trace；同一 worker 再消费旧入口的无追踪记录未串用上下文。回归 async_inbox、inbox_migration、query_command、result_outbox、result_pool 和 result_pool_move，含未启用旧表、满载及三库切换。仅日志关联，不改变传播授权或幂等身份，不替代签名候选验收。
