@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/21/29/39/41（`a25d45aa`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：`durable_result_pool_move.py` 保留双库及三库原用例，另验带 V047 决策的三库接续。发送方真实落库、扣住 ACK 后强杀接收方，夹具将原租约置为待处理，按发送方证据结算。两次切换共迁移一条已审计、两条未结清记录，只保留两个原占用。旧证明、错组及隔离恢复库不可查；新路由逐次返回原审计。同作用域第三库 worker 处理新键，只有新键占用并释放名额，旧投递仍 CONFIRMED、尝试一次。并行回归 `durable_result_pool_group.py --mixed`（含真实 MinIO、活跃 Saga、Outbox、共享 RESULT 池）通过；非统一候选结论。
+
 DC-23/29/39（`f58d4e46`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：V047 RESULT 可在本地及固定 Inbox 迁移路由按原回执只读查询审计，不重放管理命令。真实 HTTP 先验未授权 401、未决策 404，双请求并发结算后读取原审计。跨库后旧库 503、目标重启保留同一审计；错版本、门忙不返回决定，读取退役证明时撤权拒绝。分别改动操作 ID、预期尝试次数和审计 ID 格式，查询和原命令重放均 503；恢复记录后仍返回原审计，业务一次、原发送一次。另回归 CALLBACK 丢 ACK 跨库与 Inbox 迁移、恢复隔离。仅为本机子场景，不替代统一候选。
 
 DC-14/18/39/40/41/48/50（`70d94c08`，macOS ARM64）：独立 PostgreSQL 上单作用域 COMMITTED、ASYNC Inbox 在仅占位、复制完但未验、撤销核验、游标错位、任一端摘要漂移时拒绝退役，源无退役回执、两侧仍封闭；错组读取和通用批次退役均拒绝。恢复原数据按原计划切换，待处理消息仅执行一次，激活后重试退役不访问目标。真实 Neton HTTP 完整 `durable_result_outbox.py` 通过，包括 256/4096 满载、并发预留、丢 ACK、原 trace、损坏证据隔离和切换后并发重放保留原审计。另回归权威查询、Outbox 复制、共享池三库接续及 `durable_result_pool_group.py --mixed`（活跃 Saga、Outbox、共享 RESULT 池、两套 MinIO），不替代签名候选验收。
