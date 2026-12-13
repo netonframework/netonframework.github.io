@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-31/36/39/50/54（`be52154f`，macOS ARM64 debug，SHA-256 `480d07d19da9eea4c16852b20d62f27625a8457b827ad8cd5bd41b17697fbff6`）：真实 Neton HTTP、独立 PostgreSQL。旧版首次取消在审计被替换为 CONFLICT 后仍返回 200 APPLIED；修复后 `durable_control.py` 验证单独改审计、同时改写命令与审计、COMMIT 时触发 V077 拒绝均返回 503 UNKNOWN，无残留决定或计时器变更；原键重试一次提交，重放不再更新 owner。`durable_outbox_evidence.py` 验证 V078 拒绝错误恢复原因后原隔离状态、尝试额度和冲突证据不变，无残留审计；两种迟到回执顺序、8,192 条记录迁移丢最终响应及激活后原审计查回通过。Durable 原生测试、数据库编译 ABI 和 API/ABI 策略检查通过。非统一候选。
+
 DC-18/54（`4a3382df`，macOS ARM64，`durable_outbox_continuation.py`）：四个真实 Neton HTTP 进程共享独立 PostgreSQL。总容量 5、恢复预留 2、已有一个父任务及其预留。跨命名空间普通生产者分别直接及嵌套 JOIN 提交八条；非事务序列证实两次都已插入两条事件才触及限制，HTTP 409 后业务行、信封和提交键全回滚，另一实例逐键查无记录。之后两实例竞争余下预留仅一方成功，普通名额用尽后两条恢复均能兑现，丢响应重启后按原键查回，没有重复效果。不替代统一候选。
 
 DC-45（`a44413d2`，macOS ARM64 debug，SHA-256 `6020535893d077428cb92d6c6ae1b9ca07e04fcb66073f32e0906c09a739d661`）：`durable_cost.py` 在独立 PostgreSQL 16 上每组 128 次真实 Neton HTTP、并发 16。无表和已装表的普通事务各 384 次 SQL、零 Durable SQL；状态与单条 JOIN 各 128 次控制查询、零 reader。直接批量和嵌套 JOIN 各 1,024 条原键与回执逐条匹配，各 128 次控制查询、2,688 次 SQL，语句 WAL 1,083,304 / 1,099,088 字节，p99 264.92 / 264.26 ms，62.47 / 63.34 请求每秒；均采到最多 10 个连接、9 个锁等待者。停写拒绝后原键重试成功。四实例共读一个 MinIO 对象，16 个独立有界租约、第 17 个拒绝、摘引用后回收受阻、全部内容核对并释放后回收成功。`durable_keyed_outbox.py` 通过。仅本地诊断，非发布性能结论。
