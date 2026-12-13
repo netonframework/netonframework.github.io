@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/14/18/21/25/26/35（`8fa5dc04`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_async_inbox.py` 验证别名误指另一笔已完成消息时查询与重投均为 503 UNKNOWN，修复后原回执不变。直接申请短租约和领取提交时缩短租约各覆盖成功与拒绝，终态 UPDATE 跨过有效截止时业务、回传意图和终态均回滚，重启仅原回执完成。`durable_inbox_migration.py` 验证同步和异步目标库原消息调用 ID、摘要或期限变化时权威查询均为 Unknown，拒绝别名重放，修复后原回执可查。`durable_inbox_backup.py` 与 `durable_result_pool.py` 备份隔离、共享预留、停机和追踪回归通过。未替代统一候选验收。
+
 N12-05/DC-14/18/23/30/50（`0ff9d669`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_outbox.py` 定向运行普通、预留及 CALLBACK 迁移。预留路径首次插入后丢失追踪或替换父 span、普通路径提前写入虚假终态，均实测 503 UNKNOWN、无 Inbox/RESULT 残留及业务效果；重试后源端停止投递，目标沿用原回执。预留及 CALLBACK 丢确认重启后沿用原 trace、不同尝试使用独立 span，未重复执行业务。`durable_result_pool.py` 全部场景通过，含别名重放、停机、备份隔离及追踪错写回滚。未替代统一候选验收。
 
 DC-18/21/23/39/40/41/50（`c8bb6fdb`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_pool.py` 验证跳过占用、替换操作、改写期限、禁用容量保护均返回 503，未留下 Inbox、RESULT、占用或业务效果。恢复后两作用域争用唯一名额，别名与原键共用原占用，丢 ACK 重启和追踪错写回滚通过。`durable_result_outbox.py` 定向验证非共享绑定期限错写拒绝、按原键重试跨库接续及共享池耗尽清理。`durable_result_pool_move.py` 全部场景通过，含三库两跳、租约中确认、原审计保留、损坏快照回滚及恢复隔离。未替代统一候选验收。
