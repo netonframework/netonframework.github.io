@@ -5,6 +5,16 @@
 > Target: Neton 1.0
 > Kotlin baseline: 2.4.0 (KSP plugin 2.3.10)
 
+## Proposed 1.2.0 extension (pending review)
+
+See [application execution](./application-runtime.md) and [service supervision](./service.md).
+Keep the existing HTTP ordering and HTTP-only serving callbacks. A supervisor registered as a
+lifecycle owner starts managed services without blocking registry startup on their run loops.
+It cleans up its own partial starts. Application readiness requires all selected mandatory
+participants, including HTTP when selected. Without HTTP, the application waits for service
+termination or shutdown. Commands acquire only their required resources and never enter serving.
+The following 1.0 contract remains the baseline until the extension is accepted.
+
 ## 1. Purpose
 
 Neton startup and shutdown are deterministic, observable and resource-safe. Startup is a state

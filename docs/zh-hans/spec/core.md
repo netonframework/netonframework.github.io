@@ -6,6 +6,10 @@
 
 ---
 
+## 1.2.0 候选变更（待审）
+
+[通用运行入口](./application-runtime.md) 将 RequestEngine、HttpAdapter 和端口检查限定在需要 HTTP 的路径。Core 持有 [Service](./service.md) 与 [Command](./console.md) 契约，内部直接依赖 Clikt。应用只有一个 Context，先登记工厂再 freeze，按模式启动资源。以下 v1/v1.1 条款仍为原适用版本的依据。
+
 ## 一、概述与分层
 
 ### 1.1 职责边界

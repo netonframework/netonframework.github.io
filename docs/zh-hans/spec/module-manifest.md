@@ -14,7 +14,15 @@ bootstrap；手写 initializer 退化为一行 delegate 薄壳。
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P1 | **模块内部 manifest 化**（本文） | in progress |
-| P2 | application 级自动聚合 registry，删 `modules(...)` | 未开始 |
+| P2 | application 级自动聚合 registry，省去入口手写 `modules(...)` | 已有部分生成代码，完整装配待审、待验 |
+
+### P2 与 1.2.0 应用装配（候选）
+
+在 `8ba463f0`，ApplicationRegistryProcessor 读取 `neton.modules` 后已能生成 GeneratedApplicationModules、manifestJson 与摘要。未配置时不生成该 registry。应用内 Controller 仍需显式传入 GeneratedInitializer，LogicProcessor 仍要求 `neton.moduleId`。上述实现不代表 P2 完成。
+
+- 让应用编译单元生成 [应用入口](./application-runtime.md)，聚合本地贡献和显式选择的模块，保留声明依赖与拓扑校验。单模块应用使用保留的 application 身份，避免与本地 Controller 的兼容初始化器重复注册。库模块继续要求 moduleId，不自动猜测依赖。
+- 将 Service 和 Command 的描述及工厂归入同一清单，记录来源、依赖、所需运行能力及生成器版本，纳入确定性摘要。重复名称和缺失依赖指向源声明。禁用运行时反射扫描。
+- 保留显式装配 API，自动与手工重复引入同一模块时启动前报错。不得在无 HTTP 的执行路径调用依赖 RequestEngine 的路由初始化。用 APP-06/07 验证单模块、多模块、增删声明和旧入口。
 
 P1 明确**不做**：不删 application `modules(...)`、不做 application auto
 registry、不碰 ControllerProcessor、不改 migrations 机制（SQL 仍由 gradle task

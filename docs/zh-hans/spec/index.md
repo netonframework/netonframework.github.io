@@ -62,5 +62,7 @@
 
 ## 项目管理
 
-- [Neton 1.2.0 TODO 草案](./roadmap-1.2.0.md) — 五项基础建设参考；durable/Saga 恢复契约与 54 项故障验收；OpenAPI 3.2.1 序列化/摘要/缓存与 28 项验收；WebSocket 持续认证与 11 项验收；编译器下限与稳定依赖策略、CQRS 与网关边界；可选外部配置源与 5 项双实例验收 **(r32；N12-14 规范与验收基线已冻结，非已实现能力或发布承诺)**
+- [Neton 1.2.0 TODO 草案](./roadmap-1.2.0.md) — 五项基础建设参考；durable/Saga 恢复契约与 54 项故障验收；OpenAPI 3.2.1 序列化/摘要/缓存与 28 项验收；WebSocket 持续认证与 11 项验收；编译器下限与稳定依赖策略、CQRS 与网关边界；可选外部配置源与 5 项双实例验收 **(r35；新增 N12-15/16 待审；N12-14 规范与验收基线已冻结，非已实现能力或发布承诺)**
+  - [应用运行与装配](./application-runtime.md) · [常驻服务与监督](./service.md) · [Core 命令行](./console.md)
+  - [网络接入规范](./network-integration.md) · [Actor 后续研究](./actor.md)
 - [路线图 v1](./roadmap.md) — 9 大方向、P0-P3 优先级
