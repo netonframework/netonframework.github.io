@@ -1,5 +1,7 @@
 # Neton 1.2.0 TODO：可验证的多系统协作底座
 
+> **r41 · 2026-12-14 · N12-21 [跨层运行契约](./runtime-contracts.md) 完成本地源码联调，平台及压力验收继续跟踪。**
+>
 > **r40 · 2026-12-13 · N12-20 [并发与容量](./concurrency.md) 进入源码预览，覆盖服务隔离、HTTP 调度、下游预算、运行期互斥与混合负载。**
 >
 > **r39 · 2026-12-13 · [N12-16 命令行](./console.md) 进入源码预览，交付自动注册、类型化参数、按需执行和 Native 示例。发布验收单独记录。**
@@ -230,7 +232,7 @@ r24 补充 HTTP 边界：恢复虽不生成新凭据，仍会返回敏感结果�
 | [Core 命令行](./console.md) | Core 内部依赖 Clikt，生成 `@Command` 工厂，`NetonCommand.execute()` 返回退出码 | CMD-01～07 |
 | [网络接入](./network-integration.md) | 以 IO TCP 为先，示范原生连接移交及 msgtrans 接入 | NET-01～03 |
 
-[Actor](./actor.md) 独立调研。通用服务不要求 Actor、网络库、协议路由或任何特定底层运行时。原 §6.1 WebSocket 持续认证及其他已冻结门槛保持不变。
+独立库 A1 原型（[本地 Actor](./actor.md) · [有界 Mailbox](./actor-mailbox.md) · [玩家实体串行化](./actor-player.md)）不纳入 Neton 1.2.0 发布门槛。通用服务不要求 Actor、网络库、协议路由或任何特定底层运行时。原 §6.1 WebSocket 持续认证及其他已冻结门槛保持不变。
 
 ## 7. 服务发现与可靠调用（P0）
 
@@ -1238,6 +1240,7 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 | N12-18 | A / P0、P1 | [消息执行策略和 Handler](./messaging.md)、[统一停机预算](./service.md) | P0 MSG-07～08、SVC-10，P1 MSG-09～11 |
 | N12-19 | A / P0 | [统一入口与自动安装](./application-runtime.md)，更新中英文开发指南 | APP-08，真实 Native 服务与混合监听、旧入口兼容和官网构建 |
 | N12-20 | A / P0–P1 | [并发与容量](./concurrency.md)，控制循环、业务调度、准入及共享状态规范 | CON-01～06 |
+| N12-21 | A / P0 | [跨层运行契约](./runtime-contracts.md)，Neton、Actor、msgtrans 和 IO 六项契约 | K25-01～04 |
 
 执行顺序：确认 N12-01 → 冻结 N12-02/03/04 的边界 → 实现诊断与发现 → 完成可靠事件恢复 → 性能及发布验收。N12-08 从第一项实现开始持续执行，不等所有功能完成才测性能。
 
