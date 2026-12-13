@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-14/42/54（`058c6570`，macOS ARM64 debug `ddbdb5ce3d537fb1793833fdb7b5a0541e7ed9bad859be83e154f3bf044cefc8`）：真实 Neton HTTP 与独立 PostgreSQL，业务块留下已挂起子任务时，同步 Inbox 前置守卫、业务回调与外层 JOIN、带槽 Outbox 写入均在延迟触发器执行前回滚，无业务、键、回执、信封或容量残留。异步 Inbox 的业务回调与 RESULT 写入回调分别注入故障，同一 worker 重试期间原回执仍为 RECEIVED，业务回调未结束不进入结果写入；解除故障后原键只生效一次，保留一条匹配 RESULT。回执、异步 Inbox（含 Native）、有界 Outbox、迁移后 RESULT 审计及前向 Saga 切换回归通过。未替代同一签名候选和跨平台性能验收。
+
 DC-42/54（`710ea0ba`，macOS ARM64 debug `cac08d42ea99cfae803f20f28b4f47817448ea25ad4627c86a87d92934693036`）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO。基线只加夹具，串行 Saga 业务块返回时仍有挂起子任务，延迟触发器序列已被推进。新版串行 Saga 启动、定时器调度和普通载荷引用均在业务写入后、延迟约束执行前拒绝未结束子任务；独立连接核对回滚及延迟序列未推进，正常原键重试成功。事务 18 项、Saga Native 20 项、启动键、取消排空、前向切换、定时器、载荷回收与读取容量、版本化分片上传回归通过。仅本机，不代表其他入口、统一签名候选或性能验收通过。
 
 DC-54/42/18/39/41/51（`ba06067a`，macOS ARM64 debug `721849efc592c0fa63330c618455a2c584e9be1fcfde5212e8c7b232edc77a5e`）：真实 Neton HTTP、独立 PostgreSQL 与 MinIO。基线仅加夹具，补偿登记被抑制时外层捕获异常仍返回 200 CAUGHT。新版单补偿、双成员快照登记与启动键恢复分别抑制写入、立即改写、延迟改写，九种故障均返回 503，独立连接核对业务标记、补偿、快照、成员、启动键全空，原键重试提交精确数据。数据库事务 17 项及 Saga Native 20 项通过；启动键、版本恢复、取消排空、前向迁移、共享恢复容量和 `durable_payload_joint_drain.py --with-saga` 回归通过，包含旧库停写、迟到 RESULT、原审计及载荷 owner 解绑。未替代统一签名候选、跨平台和发布级性能验收。
