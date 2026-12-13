@@ -15,6 +15,8 @@
 
 既可将 IoStream 直接交给应用，也可选择 msgtrans 处理其约定的包格式。框架不强制使用 Packet、消息编号或统一连接基类。QUIC 可保留多路流，UDP 使用数据报，WebSocket 复用既有 `neton-websocket` 升级和排空契约。第三方库只需适配 Service 生命周期。
 
+可选接入 [Core 消息处理链](./messaging.md)。应用实现分发规则，Core 提供调用约定、拦截器组合与业务调度。原始字节回显示例继续独立运行。
+
 ## TCP 示例必须展示的运行过程
 
 参考 IO `550f6a9` 的 `neton/io/net/Api.kt` 与 `Tcp.kt`。当前 `runReactor` 同步运行到块结束，网络操作依赖所属 Reactor。不可在 Core 启动线程直接嵌套长期阻塞循环，也不能在任意协程调度器调用 listen。
