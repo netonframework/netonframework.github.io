@@ -41,3 +41,13 @@
 - **MSG-09 P1** 共享 @Handler 允许普通类和多个命名方法。Dispatcher 必须实现 MessageDispatcher，显式选择方法。保留 MessageHandler 接口。用真实 KSP 示例验证两种形式，禁止将短生命周期依赖注入共享实例。
 - **MSG-10 P1** 管道暴露在途和等待数量，观察回调每次分发至多一次，包含耗时和业务链原始结果分类。应用可据此汇总成功、拒绝、失败、取消和分阶段超时。服务注册表提供运行状态、代次、重启次数和准入状态。观察失败不能改变业务结果。默认不采集原始消息、用户标识或异常文本。
 - **MSG-11 P1** 应用共享 Worker 和阻塞调度器，允许显式注入 CPU 或业务专用调度器并限制并行度。默认复用协程调度资源。专用线程由提供方回收，Core 不为每个服务创建线程池。
+
+### 接入方式与验证记录
+
+`MessagePolicy<R>` 的 `queueTimeout`、`executionTimeout` 使用 Kotlin Duration。通过 `mapFailure` 把应用已知的 Exception 映射到 R，其余重新抛出。MessageTimeoutException.phase 区分 QUEUE 和 EXECUTION。同步 `observe` 回调接收 MessageCompletion，outcome 记录映射前的结果，elapsed 记录调用方分发总耗时。仅在配置观察器时读取单调时钟。管道的 `inFlight` 和 `queued` 是并发采样值，不能用作同步屏障。
+
+`ServiceRegistry.status` 通过 StateFlow 暴露按服务名索引的最新 ServiceStatus，包括 state、generation、restarts 和 accepting。诊断消费方应使用 accepting 判断是否开放准入，逐代终止记录仍订阅 ServiceTerminated。应用可绑定 `NetonExecution(cpu = Dispatchers.Default.limitedParallelism(2))` 并显式切换到 `execution.cpu`。默认 cpu 与 worker 相同。
+
+2026-12-13 在 macOS ARM64 上验证 [框架提交 f07a0ca1](https://github.com/netonframework/neton/commit/f07a0ca1f5fd6401b66f1410eb761496b89c6bc3)。Kotlin/Native 2.4.21、Gradle 9.7.1、离线依赖。Core 120、HTTP 346、KSP 80 项通过，Core 与 KSP 的 ABI 检查通过。MessagePolicyTest、ServiceRecoveryTest 覆盖许可归还、空响应、嵌套取消、观察失败、服务状态、CPU 选择、在途排空及外层超时后的生命周期顺序。最后一项以模拟数据库生命周期验证，未测量真实连接池关闭时间。
+
+[HTTP + TCP](https://github.com/netonframework/neton/tree/f07a0ca1/examples/service-http-tcp) 使用普通多方法 Handler，在内存和独立 Redis + SQLite 两种入口下验证空值业务错误后同一连接继续读写。[msgtrans 示例](https://github.com/netonframework/neton/tree/f07a0ca1/examples/service-msgtrans) 验证接口式 Handler。回显和纯服务示例通过。四个示例及存储版本完成 Linux x64 交叉链接，实际运行以对应提交的 CI 为准。
