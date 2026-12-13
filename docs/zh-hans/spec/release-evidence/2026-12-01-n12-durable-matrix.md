@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-21/32/42/54（`1cd8fb3f`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：`durable_control.py` 验证普通外层事务直接创建、调度、取消和归档被拒，未进入 owner 回调。`fireAndSchedule` 在后继插入触发器处强杀进程，重启后原租约、世代和业务计数未变；触发器注入插入期间租约失效也整体回滚。原领取凭据有效时重试仅一次生效，旧凭据再调返回 409。`durable_timer_migration.py` 验证切换后路由仅在目标库提交旧代 FIRED 与新代 SCHEDULED，原库无新增；源、目标备份隔离、150ms 锁超时及 900ms 语句超时保持通过。事务权威与 Durable/Saga 原生测试通过，非统一候选。
+
 DC-18/31/39/47/50（`33d79d72`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：`durable_outbox_evidence.py` 实测源端拒绝缺失或错配额度、尝试数越界和审计摘要漂移。重算页摘要后，损坏的决策摘要、与 APPLIED 不符但局部合法的次数和额度均返回 409，数据、批次回执、游标及 manifest 版本均未前进。核验后目标漂移拒绝激活，无激活回执且不可写；修复后原计划继续，原键可查。8,192 条满载迁移末批丢响应重试通过。另回归 `durable_outbox_copy.py`、`durable_outbox_continuation_move.py --with-restore` 及 `durable_result_pool_group.py --reclaim-middle`，真实 MinIO 联合迁移、读租约回收、两条原始追踪链和四次独立发送 span 通过。非统一候选。
 
 DC-18/21/31/39、N12-05（`bdcdd460`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、真实 pg_dump / pg_restore）：`durable_outbox_backup.py` 新增恢复历史归档。缺业务审计表、重投额度清零或增加、尝试次数前移或回退、缺业务审计、原因错配、缺通用审计共八种故障均回滚，代次与原数据不变。完整归档保持 APPLIED、CONFLICT、原提交键、trace 和服务端 span；两代进程都不派发、不提供权威决定，在线端原键仍可查。独立非所有者账号不能改写审计、提交键、重试额度、追踪或扇出身份；独立回执对账及二次封存仍通过。另验 QUERY/CALLBACK 隔离、已花费与待兑换预留迁移、12 次网络尝试的超时取消及重启追踪。非统一候选。
@@ -177,7 +179,7 @@ DC-18（`127ccba6`，macOS 原生 Neton HTTP + PostgreSQL）：实测修复前�
 | DC-51 | 部分 | 两套 PostgreSQL 与两套真实 MinIO 验证过期控制者不能提交、未绑定的复制对象可回收。管理型源的目标 owner 原子发布、撤权与回收已通过。专用闭合外部源已验证冻结库存复核、独立存储隔离、直传和分片在同一计划发布及重启按原键恢复。该 profile 已与第二个 PostgreSQL 资源共享真实组屏障，组成员不可替换、任一所需证明缺失不激活。已验证活跃串行 Saga 的协调器在同组的闭合载荷和带预留的真实 Outbox 激活后最后开放，并审计同组原回执。V062–V064 已验版本化直传与分片的冻结后精确复制，以及与 Outbox 续接和活跃 Saga 的同组切换。混合管理型和版本化载荷已实测组切换后读中撤权、目标独立回收和审计重放；V073 已验直传、分片和管理型对象转为独立不可变键后连续两跳，旧库停止读取，原批次键、owner、内容和审计接续；统一候选仍待验。 |
 | DC-52 | 本机通过 | 原目标按同一计划查回原激活回执。同名新库登记新 incarnation/epoch 并核验 manifest 后，旧退休凭据仍不能激活新库；新库保持 FROZEN，无激活回执或写入开放。 |
 | DC-53 | 本机通过 | 真实 Neton HTTP、两套 PostgreSQL 与两套 MinIO 已验批次提交丢响应、用不同物理 key 重试返回首批绑定、孤儿回收。源对象已经删除且两端读取路径被锁时，重启仍只查目标库取回原批次回执和绑定，未重新上传。 |
-| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue`、Inbox 与 RESULT 已复用内部事务证明。管理型载荷引用在 `db.transaction(catalog)` 内先取得迁移 gate，再执行 owner 锁及引用写入；经 broker 的分片引用使用 `db.transaction(broker)`，闭合与版本化 profile 已分别验证迁移排空。本地、路由定时器和 Checkout 取消／定时器管理命令已验在业务锁前准备闸门，已有命令绕过闸门查回原回执。普通目录、直传、分片和迁移后 owner 引用已接桥；同步 Inbox 效果、Outbox 和普通载荷引用已验外层捕获嵌套写入失败仍回滚。其他 Durable 写入口仍需逐项核对。 |
+| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue`、Inbox 与 RESULT 已复用内部事务证明。管理型载荷引用在 `db.transaction(catalog)` 内先取得迁移 gate，再执行 owner 锁及引用写入；经 broker 的分片引用使用 `db.transaction(broker)`，闭合与版本化 profile 已分别验证迁移排空。本地、路由定时器和 Checkout 取消／定时器管理命令已验在业务锁前准备闸门，已有命令绕过闸门查回原回执。普通目录、直传、分片和迁移后 owner 引用已接桥；同步 Inbox 效果、Outbox 和普通载荷引用已验外层捕获嵌套写入失败仍回滚。定时器 owner 的四类直接写拒绝未准备的外层事务；其他 Durable 写入口仍需逐项核对。 |
 
 本机入口：`tools/ci/durable_dc03.py`、`tools/ci/durable_receipt_boundary.py`、`tools/ci/durable_saga.py`。同一份 macOS ARM64 debug 二进制（SHA-256 `69f361baefd4fd5e2834d5e2620efa1b96f9888da826dacf6dfdb3a3c0ee620b`）复跑通过 DC-01/DC-03、回执与事务边界、八个 Saga 专项以及 CQRS 投影。节点摘除和 Consul 的独立本机证据见 [N12 本机组合验证](2026-12-01-n12-service-rollout.md)。统一候选验收还须补跨服务追踪和发布级隔离性能对照，不用本机 debug 数据替代。
 
