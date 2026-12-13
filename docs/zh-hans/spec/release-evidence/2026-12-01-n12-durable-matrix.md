@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/26/31/36/39/41/42/47（`8219f97c`，macOS ARM64 debug，SHA-256 `f684ee306cc68acd839382d999308b000429e19b65d6cb5a61f9267e20937fef`）：真实 Neton HTTP 三服务、独立 PostgreSQL，`durable_saga.py` 的 17 个场景及 `saga_cancel_drain.py` 通过。旧版续租在写入内超期仍返回 RENEWED；修复后续租、交接、重试、处置审计越过原租约和交接跨排空截止均回滚，重启按原回执查证、库存仅释放一次。人工恢复在记录锁、审计插入或查询等待中撤权不返回决定、不增额度；锁超时明确 503。目标漏写处置审计、漏写冲突决定或改写证据都回滚整体激活，同计划恢复后原键可查。另 `e380bad3` Linux Backend CI 49058630917 的 Durable HTTP crash and receipt contracts 步骤成功（含 DC-45），不代表全工作流或统一候选通过。
+
 DC-18/21/25/29/39/41/42（`c55c0710`，macOS ARM64 debug，SHA-256 `ac778c8e14ffde36b5cbb7ed9eec2b00907e3d5c78cb945c32c9f2e3b9024e21`）：真实 Neton HTTP 与 PostgreSQL 的 `saga_start_keys.py` 通过，启动键表锁阻塞既有键和缺键读取、创建均有界返回 503 UNKNOWN，队列受阻明确返回 503 GATE_BUSY；无残留启动键、状态或意图，释放后原键仅创建一次。`saga_forward_cutover.py` 三组及通用 `serial_saga_runtime.py` 的 pool_race、backup、migrate+next_hop、capacity_pressure、nested_trace 通过，非统一候选。此前 `2f8b87fc` 的 Linux PostgreSQL 任务 150905934153 在下载 sqlx4k-postgres 1.18.0 时遇 Maven 429，未执行测试。
 
 DC-14/21/26/32/42/54（`60694470`，macOS ARM64 debug，SHA-256 `bf08cc33035254acb7d8d53b2f7ae877627d0f85c2449876ca03e86f2ed65b89`）：真实 Neton HTTP 与 PostgreSQL 触发器内跨原租约，旧版 Inbox 误提交成功、旧定时器续租返回 200，修复后 `durable_async_inbox.py` 含两项原生 PostgreSQL 桥测试、`durable_control.py`、`durable_timer_migration.py` 通过。成功与拒绝均回滚至 RECEIVED，无业务和终态意图残留，重启沿用原回执。迟到续租、释放、触发及后继生成全部回滚，接管后原代只推进一次；定时器跨库中断恢复、备份隔离和原键查询通过。提取共用时钟检查及定时器修复前的 Inbox 构建（SHA-256 `f63011aa8726b7a32e01aef576dee327fa63d3186edfeaff068d808a57b5c9ce`）另跑通完整 `durable_result_outbox.py`，含预留、跨库、追踪与对账竞争。非统一候选。
