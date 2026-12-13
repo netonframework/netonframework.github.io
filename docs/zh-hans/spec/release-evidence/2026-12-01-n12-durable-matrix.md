@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-13/27/32/41/42/54（`7d467277`，基线 `2f8c2378`，macOS ARM64 debug `bf53aaf2a15ae33841f686e5209e08ef17ef5fa7407852fb15b86571ed45e76d`）：同一本机构建 10 组 Native、Neton HTTP、独立 PostgreSQL 和 MinIO 回归通过。真实 `DomainEventBus` 注册两个 RETRYABLE 监听者并 seal；显式绑定迁移订阅的 Kotlin 类型与线类型，保留订阅使用应用本地事务写入。重复归属拒绝；先写应用表再遇旧证明或原键冲突、先写 Durable 再捕获应用写入异常均整笔回滚；重启反序重放保留一条应用记录和一次远端效果。非多旧表自动接管，生产撤权仍由部署方验证。定时器 schedule、cancel、recreate、retire 直接写的参数校验进入 JOIN 回滚保护；嵌套捕获后业务、owner 和 timer 均无残留。复验前向 Saga 与取消排空、恢复预留、迟到结果及载荷联合迁移。未替代同一签名候选和发布级 A/B。
+
 DC-29/30/35/39/41/54（`2f8c2378`，基线 `a1ec453b`，macOS ARM64 debug `98702dd6ec3fe52cc42200988dbc205f4c774603757afd5a9ca3adffac80a891`）：同一本机构建 11 组真实接口与 Native 回归通过。真实 Neton HTTP 和独立 PostgreSQL 上，迁移后的单目标 EVENT 可经权威路由等待交接，来源不可用返回 Unknown。COMMAND 先验证完整计划再选择一个目标；清单残缺返回 Unknown，完整清单之外返回 NotFound。audit 失败先返回而全量等待仍未结束，ledger 结果到达后全量等待重读；权威端按目标查询仅返回对应回执，等待时撤权不返回任何结果。人工恢复和迟到成功两种先后顺序均在结果写入期间跨过期限，保留耗尽原因、唯一管理回执和一条退款意图。复验分组迁移、原键和审计、PostgreSQL/MinIO 联合排空、重启和 owner 交接。非签名候选，跨平台及发布级性能未验。
 
 DC-05/13/17/27/39/49（`a1ec453b`，基线 `e6177875`，macOS ARM64 debug `32a0c582e2afb4c8572633c8582d330dce472ae0f8cecdba65ee8ef6fad90336`）：同一本机构建 12 组回归通过。真实 Neton HTTP 与 PostgreSQL 验证单订阅 `publisherStore` 复用原事件 ID，拒绝旧激活证明、错订阅、同键异参和旧 worker 确认。映射异常被捕获及外层回滚均无业务写入，重启后新事件只生效一次。通用串行 Saga 扣款结果等行锁并在延迟写入期间跨过截止时间，走反向补偿；退款回执丢失后过期不推断失败，后继写入异常整笔回滚，重启双实例并发回执一次应用一次去重，退款和库存释放各一次。复验排空迟到 RESULT、恢复与归档审计、两跳迁移、Outbox 8192 条迁移及 PostgreSQL/MinIO 联合交接。未覆盖任意旧表自动接管、生产撤权或完整总线装配，非统一签名候选。
