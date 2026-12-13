@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+N12-05、DC-18/23/30/39/41/51（`f3e34959`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、MinIO）：`durable_query_command.py` 在 worker 注入无关 HTTP 和带用户信息的日志上下文，先重启处理首个已提交消息，再交替处理旧版无追踪和另一条有追踪消息。三次业务效果各一次，HTTP 和日志 span 对应，父 span 来自首次接收，旧消息不借用 worker 身份。`durable_result_outbox.py` 全套、`durable_callback_fanout.py`、`durable_outbox_copy.py` 及 `durable_result_pool_group.py --reclaim-middle` 通过，包括容量预留、撤权、两次切换及重投的两条原始链路与四个独立发送 span。HTTP、Durable 原生测试、HTTP 编译 ABI 及 API/ABI 策略检查通过。非统一候选。
+
 DC-21/31/32/47（`cbddd8f6`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：`durable_timer_migration.py` 实测冻结前活跃 owner 错配不撤销两份租约、不产生退休凭据；重算摘要后导入错代快照仍回滚，原计划可继续激活。真实 pg_dump/pg_restore 注入退休快照漂移、活跃代次不匹配及缺审计决定，数据和封存标记整批回滚。两侧正常归档重复恢复后保留原管理回执，HTTP 原键查询和重放均返回 503 UNKNOWN，无法删改历史。`durable_control.py`、`durable_outbox_evidence.py`（含 8,192 条满载跨库迁移）及 Durable/Saga 原生测试通过。非统一候选。
 
 DC-21/32/42/54（`1cd8fb3f`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL）：`durable_control.py` 验证普通外层事务直接创建、调度、取消和归档被拒，未进入 owner 回调。`fireAndSchedule` 在后继插入触发器处强杀进程，重启后原租约、世代和业务计数未变；触发器注入插入期间租约失效也整体回滚。原领取凭据有效时重试仅一次生效，旧凭据再调返回 409。`durable_timer_migration.py` 验证切换后路由仅在目标库提交旧代 FIRED 与新代 SCHEDULED，原库无新增；源、目标备份隔离、150ms 锁超时及 900ms 语句超时保持通过。事务权威与 Durable/Saga 原生测试通过，非统一候选。
