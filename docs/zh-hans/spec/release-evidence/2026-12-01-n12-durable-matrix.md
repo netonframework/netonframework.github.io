@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/21/30/31/39/50（`d46c1e20`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_outbox_evidence.py` 验证人工重投被跳过、预算或调度时间错写、审计写入后载荷漂移均返回 503，投递整行回滚且不留命令键或审计。原键重试、迟到证明两种顺序、满额最后一个恢复名额及 8192 条跨库接续通过。`durable_dc30_http_fanout.py` 验证三目标缺员不准入、修复后只改变指定成员，重放沿用原审计；`durable_outbox_backup.py` 旧版与 V079 隔离通过。`durable_disk_full.py` 定向 `run_event_recovery` 实测管理审计表 53100，HTTP 503 并告警，释放空间重启后原消息仅一次交接、一次业务效果。未替代其他管理入口和统一候选验收。
+
 DC-05/11/18/21/40（`435f8904`，macOS ARM64，非统一候选）：真实 Neton HTTP + PostgreSQL `durable_outbox_trace.py` 验证 EVENT 领取 token 替换、租约延长均不发送；接收方已提交后延长租约不能确认，重试时间错写回滚，重启沿用原信封和 trace、每次独立 span、业务仅一次。`durable_outbox_dispatch.py` 原测试在结算内改写第二次退避，触发新保护；改为仅在提交后匹配原预定时间再暂停，完整重跑保留 25 条、并发 2、退避区间、60 秒断网、SQL 时钟 ±1 小时和混合过期积压断言。排空、备份（含 V079）、跨库预留接续与恢复隔离、`run_event_dispatch` 领取及结算实盘耗尽均通过。未替代主机时钟偏移、跨平台和统一候选验收。
 
 DC-21/31/40/41/47/54（`737ab9f4`，macOS ARM64，非统一候选）：`TimerMove(includeCommands=true)` 显式接管同名专用管理作用域。真实 Neton HTTP、独立 PostgreSQL `durable_timer_migration.py` 验证源退休及目标待命拒绝新命令，强杀导入不留半份审计，同计划恢复保留 APPLIED/CONFLICT 原回执与决定时间，异作用域同键不随迁；缺失或错误证明拒绝路由，重放不进入业务，新命令提交后丢响应、重启仍仅一次排程。额外完整命令与审计注入阻断激活及退休库恢复。默认关闭时另验旧计划与双数组快照仍可激活。`durable_payload_joint_drain.py --with-saga` 连同管理历史、计时器、Inbox/Outbox、MinIO 交接通过；`durable_control.py`、实盘耗尽 `run_timer_writes` 通过。未覆盖任意业务表、其他管理命令类型或统一候选。
