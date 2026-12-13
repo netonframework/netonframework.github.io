@@ -2,6 +2,8 @@
 
 > 1.2.0 源码预览 · N12-16，依赖 [应用装配](./application-runtime.md)。实现与 KSP 同步使用。下方验收清单保留发布前待验证项。
 
+执行位置、预算和同进程运行边界遵循 [N12-20 并发规范](./concurrency.md)。
+
 ## 依赖和 API
 
 `neton-core` 直接以 Gradle `implementation` 引入 `com.github.ajalt.clikt:clikt-core:5.2.1`。Clikt 负责参数校验、类型转换和命令帮助。命令名采用扁平索引，冒号仅用于命名分组。Core 负责入口选择、依赖注入、异常映射、清理和退出码。无需发布 `neton-console`，无需 `console { }` 或手工注册。公共签名、生成代码对业务暴露的类型及注解均使用 Neton 或 Kotlin 类型。

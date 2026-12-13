@@ -4,6 +4,8 @@
 Set up KSP using [Application entry and automatic setup](./application-entry.md). The following APIs are available on the development branch. Stable 1.1.2 predates Service support.
 :::
 
+For service limits, scheduling and downstream timeouts see [Concurrency and backpressure](./concurrency.md).
+
 ## Run a background task
 
 A service can consume a queue, run a periodic loop or own a listener. This example uses Core, KSP and coroutines. The suspended task responds to cancellation on shutdown.

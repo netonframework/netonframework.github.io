@@ -2,6 +2,8 @@
 
 > 1.2.0 候选契约 · N12-15 / N12-04。配合 [应用运行](./application-runtime.md) 和 [生命周期](./lifecycle.md) 评审。下列 API 尚未发布。
 
+执行位置、预算和同进程运行边界遵循 [N12-20 并发规范](./concurrency.md)。
+
 ## 业务契约
 
 ```kotlin

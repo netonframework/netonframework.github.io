@@ -65,4 +65,4 @@ With no arguments, a command-only application lists its commands. An application
 
 KSP collects local commands and commands from modules selected through `neton.modules`. Constructor dependencies determine which Logic objects and installed resources to initialize. Explicit `bind` instances take precedence. Install `database {}`, `redis {}` and `cache {}` as needed. Cache requires Redis. Custom components can implement `CommandResource` to declare the types they provide and require. Commands skip serving initializers, `onStart`, `onReady`, jobs and listeners. Declare shared dependencies in constructors.
 
-Each invocation owns a separate lifecycle. Avoid starting a concurrent application context inside a running server. Call the shared Logic directly there.
+If an application is already running in this process, a competing command returns 1 before its builder runs. Help and version remain available. Reuse Logic directly in a running server. See [concurrency and backpressure](./concurrency.md).
