@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-28/DC-39（`3d28ab1e`，macOS ARM64 debug，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 在管理审计 INSERT 后分别改写输入、发送载荷、输入摘要、载荷摘要和结果，五种均返回 409 FENCED，原摘要未变、无新增审计、原命令查无回执。解除注入后同键经历审计前强杀、提交丢响应和跨库中断，重启仍返回原决策。`serial_saga_runtime.py` 人工恢复、容量竞争、备份隔离及下一跳等分组及 `durable_payload_joint_drain.py --with-saga`（含 MinIO owner 交接和回收）通过。未覆盖其他归档类型或统一签名候选。
+
 DC-05/14/18/23/54（`61164bb8`，macOS ARM64，非统一候选）：真实 Neton HTTP + PostgreSQL 验证终态写入后 RESULT 报文、计划投递时间、发送期限或确认状态被改写均回滚业务与队列，保留原 RECEIVED 和追踪，重启后只生效一次。领取时改写原退避时间或失败原因不发请求、不释放共享名额。截止测试改由实际 sink 配置 5 秒期限并核对落库值，行锁阻塞匹配 ACK 至过期后仍为 NEEDS_ATTENTION、只发一次。`durable_result_outbox.py` 全场景分组、`durable_result_pool.py`、`durable_result_pool_move.py` 和 PostgreSQL + MinIO `durable_payload_joint_drain.py --with-saga` 通过。未替代统一签名候选 Linux、Windows 或发布级 A/B。
 
 DC-18/21/30/54、N12-05（`d02c17ef`，macOS ARM64，非统一候选）：真实 Neton HTTP + PostgreSQL 先复现父子预留写入返回后业务触发器改写父消息追踪仍返回 200。事务桥现于最外层业务块返回后复核新信封及命令目标；V055 单独及叠加 V079 均拒绝该改写，业务、父键、预留和消息整笔回滚。另验嵌套 JOIN 后改消息 ID、扇出成员预算、QUERY 报文或 CALLBACK 追踪均不提交，原键可重试。`durable_keyed_outbox`、`durable_outbox_continuation`、`durable_dc30_http_fanout`（含两项原生测试）、`durable_outbox_trace`、`durable_outbox_continuation_move --with-restore`、`durable_query_command`、`durable_callback_fanout` 和 PostgreSQL + MinIO `durable_payload_joint_drain --with-saga` 均通过。未验证所有存储驱动、跨平台或发布级 A/B。
