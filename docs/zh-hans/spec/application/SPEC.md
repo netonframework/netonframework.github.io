@@ -280,6 +280,43 @@ mount = "/platform"
 - infra：`infra_*`。
 - member / payment / platform：各模块自有前缀（见各仓库 sql 目录）。
 
+### 6.4 数据库升级命令（Neton Command 第一阶段）
+
+应用通过 KSP 注册单个 `@Command("migrate")`，用一个必填位置参数选择操作。
+入口在服务启动预检之前分流。命令复用模块迁移源、`MigrationEngine` 和原有文本输出，
+执行结束关闭数据库连接并返回进程退出码。命令路径不启动 HTTP、调度器、WebSocket 或业务初始化。
+`list`、`help migrate`、`migrate --help` 可在没有数据库配置时使用。
+
+```sh
+./application.kexe migrate status
+./application.kexe migrate up --env=prod
+./application.kexe migrate verify --env=prod
+```
+
+从工作目录的 `config/database.conf` 读取 `[default].driver`、`[default].uri` 和必填的
+`[migration].history_table`。操作名之后支持 `--env=<环境>` 和 `--database.default.uri=<连接串>`
+等配置覆盖。同一轮部署的所有命令必须指向同一数据库和历史表。
+
+| 操作 | 行为及部署脚本依赖的文本 |
+| --- | --- |
+| `status` | 只读，末行格式为 `Summary: N executed, N pending, N changed, N failed`。 |
+| `up` | 按模块顺序执行待升级脚本，逐条输出 `APPLIED`。有新增时以 `Done.` 开头汇总，重复执行无新增时以 `Nothing to migrate.` 开头。 |
+| `verify` | 校验历史记录，报告 `MISMATCH` 或 `MISSING`，成功时输出 `All checksums match.`。 |
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 成功，含无待执行脚本的 `up` |
+| 1 | `status` 发现待执行脚本 |
+| 2 | 迁移执行失败、检测到失败记录或命令运行失败 |
+| 3 | 校验不一致、历史记录对应的脚本缺失，或 `verify` 时历史表不存在 |
+| 4 | 数据库连接初始化失败 |
+| 64 | 操作缺失、参数错误或迁移配置校验失败 |
+
+`status` 同时命中多种状态时，失败优先于校验不一致，校验不一致优先于待执行。
+普通服务启动只做预检，发现待执行、失败或校验不一致时退出，绝不自动执行 `up`。
+部署端负责串行执行升级。回归入口为应用仓库的 `tests/migration/command.sh`，
+使用原生可执行文件（可通过 `APP_BIN` 指定）和临时 PostgreSQL 集群。
+
 ---
 
 ## 七、构建与运行
