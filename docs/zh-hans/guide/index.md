@@ -1,8 +1,7 @@
 # 用户指南
 
 ::: info 版本对应声明
-本文档对应 **Neton 1.0.0**（Kotlin 2.4.20 / KSP 2.3.12），已于 2026 年 10 月 29 日正式发布。支持范围和迁移说明见[发布说明](/zh-hans/releases/1.0.0)。
-若文档与代码不一致，**一律以 `neton/examples/` 下的可编译示例和框架源码为准**。
+当前稳定版为 **1.1.2**。标注 1.2.0 的功能请使用框架主分支与配套 KSP。
 :::
 
 欢迎阅读 Neton Framework 用户指南。
@@ -16,6 +15,7 @@ Neton Framework 是面向 API、后端服务与业务系统的 Kotlin/Native 服
 ### 入门
 
 - [快速开始](./quick-start.md) -- 从零搭建第一个 Neton 应用，5 分钟运行 Hello World
+- 1.2.0 源码预览 · [应用入口](./application-entry.md) · [服务与消息处理](./services.md)
 - [能力总览](./capabilities.md) -- 内建能力有哪些、什么交给平台、为什么这样更快更好维护
 - [项目结构](./project-structure.md) -- 了解 Neton 的模块划分、目录约定与配置文件
 

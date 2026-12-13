@@ -36,6 +36,18 @@ features:
     link: /guide/deployment
 ---
 
+## 1.2.0 source preview
+
+Start background tasks, HTTP controllers and custom TCP services from one KSP-generated entry point. Share business logic, caches and database access across them.
+
+```kotlin
+import neton.application.Neton
+
+fun main(args: Array<String>) = Neton.run(args)
+```
+
+[Application entry](/guide/application-entry) · [Services and messages](/guide/services)
+
 ## Framework foundations, application building blocks
 
 **Neton Framework** provides the programming model and general capabilities for backend services. **Neton Application** builds on it to assemble business systems from reusable modules. Use the framework directly for a custom service, or start with Application to reuse application-level capabilities. [Compare the two layers](/guide/application).

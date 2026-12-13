@@ -11,12 +11,23 @@ groups and mounting, and the routing DSL.
 
 ## Annotated routes
 
-KSP collects every `@Controller` in the application into one generated object,
-`neton.core.generated.GeneratedInitializer`. **Pass it to the framework explicitly** — it is
-not picked up on its own:
+**1.2.0 source preview**
+
+The generated `neton.application.Neton` entry registers local controllers. With `neton-http` and `neton-routing` available, empty configuration blocks are optional. Explicit settings take precedence. Avoid registering `GeneratedInitializer` twice. See [entry and migration](./application-entry.md).
 
 ```kotlin
+import neton.application.Neton
+
+fun main(args: Array<String>) = Neton.run(args)
+```
+
+On 1.1.2 or with the manual `neton.core.Neton` entry, install components and register local controllers explicitly.
+
+```kotlin
+import neton.core.Neton
 import neton.core.generated.GeneratedInitializer
+import neton.http.http
+import neton.routing.routing
 
 fun main(args: Array<String>) {
     Neton.run(args) {
@@ -26,10 +37,6 @@ fun main(args: Array<String>) {
     }
 }
 ```
-
-If you forget this line, startup logs `routing.no_routes` and every controller endpoint answers
-404. Applications built from module manifests pass their modules the same way and add
-`GeneratedInitializer` alongside them for any controller declared in the application itself.
 
 ### A basic controller
 

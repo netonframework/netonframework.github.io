@@ -6,6 +6,12 @@ same thing from an empty directory so you can see every piece.
 Use the published stable Neton Framework `1.1.2` for both paths. Switch to `1.2.0` only after it is
 formally released and available on Maven Central.
 
+::: tip 1.2.0 source preview
+Start background tasks, HTTP controllers and custom TCP services from one KSP-generated entry point. Share business logic, caches and database access across them.
+
+[Application entry](./application-entry.md) · [Services and messages](./services.md)
+:::
+
 ## Clone and run
 
 ```bash

@@ -1,9 +1,7 @@
 # Guide
 
 ::: info Version
-This documentation covers **Neton 1.0.0** (Kotlin 2.4.20 / KSP 2.3.12), released on October 29, 2026. See the [release notes](/releases/1.0.0) for the supported scope and migration guidance.
-Where the documentation and the code disagree, **the compilable examples under
-`neton/examples/` and the framework sources are authoritative**.
+The stable release is **1.1.2**. For 1.2.0 previews use the framework main branch and its matching KSP processor.
 :::
 
 Welcome to the Neton Framework guide.
@@ -17,6 +15,7 @@ Use Framework directly to develop a service, or build on **Neton Application** t
 ### Getting started
 
 - [Quick start](./quick-start.md) — build and run your first Neton application
+- 1.2.0 source preview · [Application entry](./application-entry.md) · [Services and messages](./services.md)
 - [What Neton gives you](./capabilities.md) — the built-in component set, what is left to the platform, and why that keeps it fast
 - [Project structure](./project-structure.md) — module layout, directory conventions and config files
 

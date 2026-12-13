@@ -11,11 +11,23 @@ Neton 提供两种方式定义路由：
 
 ## 注解路由
 
-KSP 会把应用里全部 `@Controller` 汇聚成一个生成对象 `neton.core.generated.GeneratedInitializer`。
-**必须显式传给框架**，它不会自己生效：
+**1.2.0 源码预览**
+
+导入 `neton.application.Neton` 后，KSP 生成的入口自动注册本地控制器。引入 `neton-http` 和 `neton-routing` 后可以省略空配置，显式配置仍优先。不要重复传入 `GeneratedInitializer`。详见[入口与迁移](./application-entry.md)。
 
 ```kotlin
+import neton.application.Neton
+
+fun main(args: Array<String>) = Neton.run(args)
+```
+
+使用 1.1.2 或手动入口 `neton.core.Neton` 时，显式安装组件并注册本地控制器。
+
+```kotlin
+import neton.core.Neton
 import neton.core.generated.GeneratedInitializer
+import neton.http.http
+import neton.routing.routing
 
 fun main(args: Array<String>) {
     Neton.run(args) {
@@ -25,9 +37,6 @@ fun main(args: Array<String>) {
     }
 }
 ```
-
-漏了这一行，启动会打 `routing.no_routes` 告警，所有控制器接口都是 404。用模块清单组织的应用
-本来就用 `modules(...)` 传模块，把 `GeneratedInitializer` 一并传入即可覆盖应用自身声明的控制器。
 
 ### 基础控制器
 

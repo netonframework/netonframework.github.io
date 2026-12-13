@@ -1,23 +1,25 @@
 # 通用应用运行与装配
 
-> 1.2.0 候选契约 · N12-15，关联 N12-02/04/05/08。待评审、实现与验收。示例表示目标 API。返回 [路线图](./roadmap-1.2.0.md)。
+> 1.2.0 源码契约 · N12-15、N12-19。常驻入口已实现。下文命令模式和 CLI 过滤仍属候选设计。返回 [路线图](./roadmap-1.2.0.md)。
 
-## 应用入口
-
-同一份程序可以提供 HTTP、多个常驻 [Service](./service.md) 和一次性 [Command](./console.md)。一次执行只选一种运行模式。进程内使用唯一的 `NetonContext`，HTTP Controller 和 Service 通过构造器获得同一作用域的 Logic、缓存及连接池。单独启动的命令进程只能共享代码和外部存储，不能直接访问另一个进程的在线状态。
+## 统一应用入口
 
 ```kotlin
-import neton.application.Neton // KSP 在应用编译单元生成的入口
+import neton.application.Neton
 
-fun main(args: Array<String>) = Neton.run(args) {
-    http { }
-    routing { }
-    database { }
-    cache { }
-}
+fun main(args: Array<String>) = Neton.run(args)
 ```
 
-保留 HTTP 和 Routing 的显式安装。纯服务或命令项目可移除两者，只有生成声明时允许 `Neton.run(args) { }`。不要求 `service { }`、`console { }`、逐类注册或手写 `modules(GeneratedInitializer)`。业务模块负责组织代码，服务负责运行，两者可多对多组合。
+也支持 `fun main() = Neton.run()`。省略参数等价于空数组，进程命令行覆盖不会自动传入。带参数和无参数形式都接受可选配置块。KSP 在应用编译单元中根据本地 @Controller、@Service、非空 neton.modules 或 neton.application=true 生成门面。库使用 neton.moduleId 仅贡献模块。无注解的显式 DSL 仍可直接使用 neton.core.Neton。禁止重复登记门面已选择的初始化器。
+
+1. 调用应用配置块，收集安装和绑定。按需登记外部模块、本地共享对象、服务工厂及 Controller 初始化器。应用可在初始化前显式绑定实现。
+2. 本地声明 Controller 或所选模块的 stats["routes"] 大于零时，生成器按编译路径上的 HttpComponent、RoutingComponent 分别提供默认安装。仅依赖 HTTP 库不触发监听。应用必须提供所需组件或等价绑定。旧清单缺少路由计数时使用显式安装。
+3. 执行显式组件 init 后，检查 HttpAdapter 和 RequestEngine 绑定，仅初始化缺失项。默认组件走相同 configure、prepare、启动、回滚与关闭路径。保留显式适配器、DSL 路由、配置优先级和生命周期回调。Core 不引用具体 HTTP 或 Routing 实现。
+4. 数据库、缓存、Redis、安全、WebSocket 和自定义配置注册表继续由应用按需安装。平台应用应显式核对监听地址，未配置时内置 HTTP 默认监听 0.0.0.0:8080。纯服务入口无需 HTTP。空入口仍启动失败。
+
+## 执行模式规划
+
+下表为含 [Command](./console.md) 的目标行为。当前仅实现 HTTP 和常驻 [Service](./service.md) 的默认运行路径。
 
 | 输入 | 选择规则 | 结束条件 |
 |---|---|---|
@@ -31,7 +33,7 @@ Core 内置命令分派。无业务命令时仍能无参数启动常驻服务，
 
 ## 装配与迁移
 
-基线为框架 `8ba463f0`、文档 `c4192a7`。当前 `Neton.kt` 的空安装检查、请求引擎配置、运行图校验、端口、就绪回调、信号处理和阻塞等待都依赖 HTTP。只将 adapter 查询改成可空仍不支持纯 Service。现有 `KotlinApplication.getPort()` 的 HTTP 行为保留，增加可空的 HTTP 端口查询，缺少 HTTP 时旧方法明确报告能力缺失，禁止虚构端口。
+历史基线为框架 `8ba463f0`、文档 `c4192a7`。当时 `Neton.kt` 的空安装检查、请求引擎配置、运行图校验、端口、就绪回调、信号处理和阻塞等待都依赖 HTTP。只将 adapter 查询改成可空仍不支持纯 Service。现有 `KotlinApplication.getPort()` 的 HTTP 行为保留，增加可空的 HTTP 端口查询，缺少 HTTP 时旧方法明确报告能力缺失，禁止虚构端口。
 
 1. [Manifest P2](./module-manifest.md) 聚合应用本地贡献和显式依赖模块。生成入口先取得静态描述，再选择执行模式。Core 不反向引用应用类，也不扫描运行时类型。
 2. 仅激活所选模式的贡献。区分共享绑定、HTTP 路由、常驻任务和命令工厂。当前 Controller 初始化器直接取 `RequestEngine`，因此命令模式不能无条件调用整个旧 initializer。无法分离副作用的旧模块必须声明适配能力，否则在创建资源前拒绝该模式。
@@ -52,3 +54,6 @@ HTTP、Service 共享的 Logic 必须遵守并发访问约定。涉及同一可�
 | APP-05 | 两个独立服务可共同运行和按名选择，禁用、重名、缺依赖、依赖环均有确定结果。 |
 | APP-06 | 单模块和跨模块应用无需显式 initializer。干净与增量构建清单等价，删除声明后无残留，真实 Native 消费者能链接运行。 |
 | APP-07 | 旧 HTTP 应用显式装配继续运行，HTTP 最后启动、注册与撤销顺序、配置校验、路由和 ABI 回归通过。 |
+| APP-08 | 无参和传参两种生成入口。纯服务无监听，混合入口按配置自动监听。只装 HTTP 或手动绑定时保留显式对象。所选模块仅在声明路由时补齐组件。 |
+
+APP-08 验证记录见[框架提交 6e14c035](https://github.com/netonframework/neton/commit/6e14c035d74c7b9fcdc9a92128106622281d6076)。本地验证覆盖 KSP、Core、HTTP 测试及 ABI 检查，macOS 实跑纯服务和 HTTP + TCP 共享状态示例（内存及 Redis + SQLite），Linux x64 交叉链接。

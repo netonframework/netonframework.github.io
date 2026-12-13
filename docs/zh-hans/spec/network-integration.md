@@ -44,4 +44,4 @@ QUIC 和 WebSocket 适配另行验证，不由 TCP 结果推定。验收记录�
 - NET-02 `examples/service-msgtrans` 为源码示例，无 Maven 发布任务。只有该示例引入 `com.netonstream:msgtrans:0.5.1`。独立 v1 客户端验证响应关联、慢连接背压、其他连接继续收发以及关闭后端口重绑。
 - NET-03 混合进程分别占用 HTTP 和 TCP 端口触发启动失败，均未发布 Ready，另一端口可重新绑定。存储夹具使用独立 Redis 7.4.2 和 SQLite 内存数据库。TCP 更新后 HTTP 回源，外部核对并删除 Redis 值后 HTTP 再次读回，SIGTERM 后两个端口可重绑。
 - 开发过程中的 120 秒负载采样共 327 轮，每轮 48 个客户端各读 50 次，限制 2 个在途与 1 个排队。成功 246356 次，BUSY 538444 次。进程 RSS 首轮前 35216 KiB、末轮后 58272 KiB。此为过载观察，不能据此判断长时间内存稳定性。最终构建另行通过单轮回归。
-- 四个示例及混合存储版本均已交叉链接 Linux x64。Linux 运行验收由 service-runtime 工作流执行，尚待核实。数据库关闭顺序由生命周期测试及源码核对，未单独采集真实连接池的关闭时间线。
+- 四个示例及混合存储版本均已交叉链接 Linux x64。该提交的 [Linux 运行验收](https://github.com/netonframework/neton/actions/runs/49117141816) 已通过。数据库关闭顺序由生命周期测试及源码核对，未单独采集真实连接池的关闭时间线。

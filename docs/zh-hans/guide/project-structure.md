@@ -2,6 +2,12 @@
 
 本章介绍 Neton 框架的模块划分、标准目录布局、配置文件约定以及 KSP 代码生成机制。理解这些内容有助于你更好地组织和管理 Neton 项目。
 
+::: tip 1.2.0 源码预览
+纯后台服务使用 `neton-core`、协程和 Neton KSP 即可，无需 HTTP 依赖。
+
+[应用入口](./application-entry.md) · [服务与消息处理](./services.md)
+:::
+
 ## 模块概览
 
 Neton 采用模块化架构设计，每个模块职责清晰、按需引入。下表列出了所有核心模块：
@@ -10,8 +16,8 @@ Neton 采用模块化架构设计，每个模块职责清晰、按需引入。�
 |--------|---------|------|
 | `neton-core` | 框架核心：启动流程、组件模型（`NetonComponent`）、运行时容器、配置加载、HTTP 抽象（`HttpContext`、`HttpRequest`、`HttpResponse`）、安全上下文 | 是 |
 | `neton-logging` | 结构化日志系统：统一 Logger API、JSON 输出、异步写入、Sink 路由、traceId / spanId 传播、自动脱敏 | 是 |
-| `neton-http` | HTTP 能力：入站 Server Adapter，以及出站 `HttpClient`、stream、SSE 与错误模型 | 是 |
-| `neton-routing` | 路由引擎：路由解析、路由组、目录约定分组、DSL 路由注册、Controller 扫描与绑定 | 是 |
+| `neton-http` | HTTP 能力：入站 Server Adapter，以及出站 `HttpClient`、stream、SSE 与错误模型 | HTTP |
+| `neton-routing` | 路由引擎：路由解析、路由组、目录约定分组、DSL 路由注册、Controller 扫描与绑定 | HTTP |
 | `neton-security` | 安全模块：Authenticator（认证器）+ Guard（授权守卫）双层架构，支持 JWT / Mock（**Session 认证 1.0 不内置**），注解驱动授权 | 否 |
 | `neton-redis` | Redis 客户端抽象：连接管理、基础命令、分布式锁（`@Lock` / `LockManager`） | 否 |
 | `neton-cache` | 两级缓存：L1 本地内存 + L2 Redis，支持 `@Cacheable` / `@CachePut` / `@CacheEvict` 注解 | 否 |
@@ -22,8 +28,8 @@ Neton 采用模块化架构设计，每个模块职责清晰、按需引入。�
 | `neton-ksp` | KSP 编译期代码生成器：处理 `@Controller`、`@Table`、`@Logic`、`@Job`、`@NetonConfig` 等注解，生成路由注册、参数绑定、Table、配置 SPI 代码 | 否（推荐） |
 | `neton-validation` | 参数验证：验证注解与编译期验证器生成 | 否 |
 
-::: tip 最小依赖集
-一个最简 Neton 应用只需 `neton-core` + `neton-logging` + `neton-http` + `neton-routing` 四个模块即可运行。其余模块按业务需求选择性引入。
+::: tip HTTP 最小依赖集
+一个最简 HTTP 应用只需 `neton-core` + `neton-logging` + `neton-http` + `neton-routing` 四个模块即可运行。其余模块按业务需求选择性引入。
 :::
 
 ## 标准目录布局

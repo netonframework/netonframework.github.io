@@ -36,6 +36,18 @@ features:
     link: /zh-hans/guide/deployment
 ---
 
+## 1.2.0 源码预览
+
+通过 KSP 生成的入口启动后台任务、HTTP 或自定义 TCP 服务。多个入口可以共享 Logic、缓存和数据库。
+
+```kotlin
+import neton.application.Neton
+
+fun main(args: Array<String>) = Neton.run(args)
+```
+
+[应用入口](/zh-hans/guide/application-entry) · [服务与消息处理](/zh-hans/guide/services)
+
 ## 框架提供基础，应用模块承载业务
 
 **Neton Framework** 提供服务端开发的编程模型与通用能力；**Neton Application** 在其上通过可复用模块组装业务系统。开发定制服务可以直接使用框架，需要复用应用级能力时可以从 Application 开始。[了解两个层次的区别](/zh-hans/guide/application)。

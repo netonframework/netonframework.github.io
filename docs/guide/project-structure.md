@@ -3,6 +3,12 @@
 This chapter covers Neton's module layout, the standard directory conventions, the configuration
 files and the KSP code generation step.
 
+::: tip 1.2.0 source preview
+A background service can use `neton-core`, coroutines and Neton KSP without HTTP dependencies.
+
+[Application entry](./application-entry.md) · [Services and messages](./services.md)
+:::
+
 ## Modules
 
 Neton is modular: each module has a clear responsibility and is pulled in only when needed.
@@ -11,8 +17,8 @@ Neton is modular: each module has a clear responsibility and is pulled in only w
 |---|---|---|
 | `neton-core` | Framework core: startup, the component model (`NetonComponent`), the runtime container, configuration loading, HTTP abstractions (`HttpContext`, `HttpRequest`, `HttpResponse`) and the security context | Yes |
 | `neton-logging` | Structured logging: one Logger API, JSON output, asynchronous writes, sink routing, traceId / spanId propagation, automatic redaction | Yes |
-| `neton-http` | HTTP: the inbound server adapter plus the outbound `HttpClient`, streaming, SSE and the error model | Yes |
-| `neton-routing` | Routing: route resolution, route groups, directory-based grouping, DSL registration, controller binding | Yes |
+| `neton-http` | HTTP: the inbound server adapter plus the outbound `HttpClient`, streaming, SSE and the error model | HTTP |
+| `neton-routing` | Routing: route resolution, route groups, directory-based grouping, DSL registration, controller binding | HTTP |
 | `neton-security` | Security: the two-layer Authenticator + Guard architecture with JWT and mock authenticators (**session authentication is not built in for 1.0**) and annotation-driven authorization | No |
 | `neton-redis` | Redis client: connection management, core commands, distributed locks (`@Lock` / `LockManager`) | No |
 | `neton-cache` | Two-tier caching: L1 in-process plus L2 Redis, with `@Cacheable` / `@CachePut` / `@CacheEvict` | No |
@@ -23,8 +29,8 @@ Neton is modular: each module has a clear responsibility and is pulled in only w
 | `neton-ksp` | Compile-time code generation for `@Controller`, `@Table`, `@Logic`, `@Job`, `@NetonConfig` and friends — routes, parameter binding, tables and the config SPI | No (recommended) |
 | `neton-validation` | Validation annotations and compile-time validator generation | No |
 
-::: tip Minimum set
-A minimal Neton application needs only `neton-core`, `neton-logging`, `neton-http` and
+::: tip Minimum HTTP set
+A minimal HTTP application needs only `neton-core`, `neton-logging`, `neton-http` and
 `neton-routing`. Add the rest as your requirements demand.
 :::
 

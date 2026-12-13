@@ -4,6 +4,12 @@
 
 两种方式都使用已发布的 Neton Framework 稳定版 `1.1.2`。等 `1.2.0` 正式发布并可从 Maven Central 下载后，再切换版本。
 
+::: tip 1.2.0 源码预览
+通过 KSP 生成的入口启动后台任务、HTTP 或自定义 TCP 服务。多个入口可以共享 Logic、缓存和数据库。
+
+[应用入口](./application-entry.md) · [服务与消息处理](./services.md)
+:::
+
 ## 克隆即运行
 
 ```bash
