@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/29/31/39/41/42/54（`c3949c58`，macOS ARM64 debug `ded02f4f102b09f18e86e97f26502dc65f1d484d54ff3ba116ba081031ba95ca`，非统一候选）：V023 为原命令域登记动作，不改原键。真实 Neton HTTP 与独立 PostgreSQL 验证目标未升级时不启动排空，升级后同一计划继续；未声明动态域时整行恢复证据丢失会阻止退役，切换后按回执 UUID 或原命令键均不误报成功。旧格式须在固定计划声明历史域。串行 Saga 新旧格式恢复、下一跳和 15 个 Native 数据库测试通过。`durable_timer_migration.py`、`durable_async_inbox.py`（含 4 个 Native）、`durable_result_pool.py`、`durable_query_command.py`、`durable_callback_fanout.py`、`durable_outbox_evidence.py` 通过：定时器触发及管理命令同事务 JOIN、错误 worker 不越过 RESULT 预留、结算复核超租约回滚、迁移后原回执及迟到对账；`durable_payload_joint_drain.py --with-saga` 含 MinIO owner 交接通过。未覆盖任意存储驱动或签名候选全平台与性能门槛。
+
 DC-18/23/29/31/33/38/39/41/54（`7cc12963`，macOS ARM64 debug，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO 验证迁移后经原计划接收迟到 RESULT、丢响应后同键重试、原审计与新管理决策、失权停写；RESULT 共享池准入、耗尽、确认和证据恢复校验名额，故障回滚；分片探针须独立静止证据才释放，不能代替版本删除证明。`durable_result_outbox.py` 分组、`durable_result_pool.py`、`durable_callback_fanout.py`、`durable_outbox_evidence.py`、`durable_payload_delete_recovery.py`、`durable_payload_joint_drain.py --with-saga`、串行 Saga 人工恢复与 15 个 Native 数据库测试通过。V013 未记录动作类型，未列入计划的动态命令域若整行恢复证据缺失，单靠回执 ID 仍不可区分动作。未覆盖全部驱动、生产外部撤权或跨平台发布级性能。
 
 DC-28/DC-39（`3d28ab1e`，macOS ARM64 debug，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 在管理审计 INSERT 后分别改写输入、发送载荷、输入摘要、载荷摘要和结果，五种均返回 409 FENCED，原摘要未变、无新增审计、原命令查无回执。解除注入后同键经历审计前强杀、提交丢响应和跨库中断，重启仍返回原决策。`serial_saga_runtime.py` 人工恢复、容量竞争、备份隔离及下一跳等分组及 `durable_payload_joint_drain.py --with-saga`（含 MinIO owner 交接和回收）通过。未覆盖其他归档类型或统一签名候选。
