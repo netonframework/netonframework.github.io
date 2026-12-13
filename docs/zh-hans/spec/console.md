@@ -1,10 +1,10 @@
 # Core 命令行与一次性执行
 
-> 1.2.0 候选契约 · N12-16，依赖 [应用装配](./application-runtime.md)。示例为设计，尚未交付。
+> 1.2.0 源码预览 · N12-16，依赖 [应用装配](./application-runtime.md)。实现与 KSP 同步使用。下方验收清单保留发布前待验证项。
 
 ## 依赖和 API
 
-`neton-core` 直接以 Gradle `implementation` 引入 Clikt，优先验证精简的 `clikt-core` 能力。解析、类型转换、子命令、帮助和错误格式由适配器复用第三方实现。Core 负责入口选择、依赖注入、异常映射、清理和退出码。无需发布 `neton-console`，无需 `console { }` 或手工注册。公共签名、生成代码对业务暴露的类型及注解均使用 Neton 或 Kotlin 类型。
+`neton-core` 直接以 Gradle `implementation` 引入 `com.github.ajalt.clikt:clikt-core:5.2.1`。Clikt 负责参数校验、类型转换和命令帮助。命令名采用扁平索引，冒号仅用于命名分组。Core 负责入口选择、依赖注入、异常映射、清理和退出码。无需发布 `neton-console`，无需 `console { }` 或手工注册。公共签名、生成代码对业务暴露的类型及注解均使用 Neton 或 Kotlin 类型。
 
 ```kotlin
 interface NetonCommand {
@@ -27,6 +27,16 @@ class PlayerInfoCommand(private val players: PlayerLogic) : NetonCommand {
 ```
 
 KSP 生成命令名、说明、参数顺序、必填性、转换器和工厂。位置参数按声明顺序绑定，首版只允许单个类中可写的参数属性。位置参数必填，可选项未出现时保留初始化值。重名、保留名冲突、不可写属性、不支持的类型或不满足接口均定位到源声明。默认保留 `serve`、帮助和版本入口。迁移已有同名命令时先报告冲突，不能隐式改变业务含义。
+
+## 轻量设计边界
+
+参考 [Laravel Artisan](https://laravel.com/docs/artisan) 的命令发现、帮助、依赖注入和退出码。使用 Kotlin 属性类型作为唯一参数类型声明，保留 `NetonCommand.execute()`。不引入第二套签名语法、嵌套命令树、交互终端、进度条或调度器。
+
+- `@Command("player:info", "显示角色资料")` 使用小写名称。保留 `serve`、`list`、`help`、`version`。`list`、`help player:info`、`player:info --help`、`--version` 仅读静态描述。命令应用无常驻入口时默认列出命令。
+- `@Argument("说明")` 与 `@Option("--format", "说明")` 使用 String、Int、Long、Double 和 Boolean 的可写非空属性。Boolean 选项为开关。其他选项支持等号与独立值。选项省略时保留实例初值。
+- `neton.application.Neton.run(args)` 负责进程入口。生成的 `Neton.execute(args)` 是 suspend 函数，适用于独立的一次性嵌入调用。每次创建新执行上下文。Core 配置和日志存在进程级状态，不能把它用作正在运行的服务内并发启动另一应用的接口。
+- 本地和选中模块分别贡献静态工厂及 Logic 依赖。KSP 根据 `neton.modules` 读取二进制命令名并拒绝冲突。旧模块需要重新生成命令元数据。命令只遍历所需构造器依赖，优先使用显式 `bind`。不调用服务初始化器或 `onStart`、`onReady`。
+- `CommandResource` 声明组件提供和需要的类型。仅从安装块中选择需要的组件，依次 init、configure、创建共享对象、prepare、冻结、start、执行、逆序 stop。CacheManager 依赖 RedisClient。组件初始化失败时，组件负责清理尚未成功交给框架的部分资源。
 
 ## 参数所有权
 
@@ -51,3 +61,20 @@ KSP 生成命令名、说明、参数顺序、必填性、转换器和工厂。�
 | CMD-07 | 锁定经验证的稳定 Clikt 坐标。检查 macOS arm64/x64、Linux x64/arm64、MinGW x64 的依赖解析和实际链接，公共 ABI 不泄露 Clikt。记录纯 HTTP、纯 Service 和命令程序引入前后的 Release 体积、冷启动与构建成本，按 N12-08 预先冻结的阈值评审。 |
 
 平台缺失或成本超限时记录阻塞，重新评审依赖选型。不得静默缩减 Core 的平台范围。
+
+## 2026-12-13 源码验证记录
+
+[实现 7a17681b](https://github.com/netonframework/neton/commit/7a17681b40365430bcc2b3a3f511ea958a80c455) 使用 Kotlin 2.4.21、KSP 2.3.14 与 Clikt Core 5.2.1。以下为开发验证，发布验收仍按上表执行。
+
+- CMD-01～04。Core 126 项、KSP 86 项和 HTTP 346 项通过。额外用独立 billing KLIB 和应用入口运行 `bill:show 42`，得到 `bill-42`。macOS ARM64 的 [命令示例](https://github.com/netonframework/neton/tree/main/examples/command) 在 Debug、Release 均通过进程测试。
+- CMD-05。进程测试验证退出码 0、2、3。Core 测试覆盖失败、取消传播、清理失败、非法退出码和资源回收路径。取消和清理故障尚需独立进程级验收。
+- CMD-06。[混合示例](https://github.com/netonframework/neton/tree/main/examples/service-http-tcp) 分别占用监听端口，成功执行 `status:check` 后以 `serve` 启动。内存和 SQLite + Redis 版本均通过。
+- CMD-07。命令程序在 macOS ARM64、macOS x64、Linux x64、Linux ARM64、MinGW x64 完成 Debug 链接。ABI 检查通过，Core 公共类型中无 Clikt。链接不代表相应平台已实跑。
+
+| macOS ARM64 Release | 基线 6e14c035 字节 | 接入后字节 | 基线启动 ms | 接入后启动 ms |
+|---|---:|---:|---:|---:|
+| service-basic | 3,154,640 | 3,175,184 | 6.47 | 6.77 |
+| helloworld | 10,271,456 | 10,293,072 | 8.71 | 8.64 |
+| command | 无 | 3,535,936 | 无 | 6.32 |
+
+同机交替创建新进程，首轮预热后取 9 次中位数。计时截至第一条业务输出或 HTTP Ready，包含进程创建，不代表清空系统缓存的冷启动。增量构建基线两例 43 秒，接入后三例 50 秒，任务数和缓存状态不同，不能据此归因。仍需按 N12-08 做相同任务集的独立构建成本与冷启动评审。

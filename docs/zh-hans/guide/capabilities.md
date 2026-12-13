@@ -31,6 +31,7 @@ Neton 只做**几乎每个服务都要用的组件**，其余不做。组件少�
 | 路由生命周期（1.2.0 候选） | [around 拦截器与只读 completion 观察器](./route-lifecycle.md) |
 | [应用入口](./application-entry.md)（1.2.0 预览） | `Neton.run()`、自动注册与 HTTP 配置覆盖 |
 | [常驻服务](./services.md)（1.2.0 预览） | 就绪通知、重启、排空、会话、消息编解码与分发、协程调度与观测 |
+| [命令行](./commands.md)（1.2.0 预览） | `@Command`、类型化参数、Logic 注入、按需初始化、退出码 |
 
 ## 交给平台的
 

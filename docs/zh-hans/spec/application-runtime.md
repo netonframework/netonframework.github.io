@@ -1,6 +1,6 @@
 # 通用应用运行与装配
 
-> 1.2.0 源码契约 · N12-15、N12-19。常驻入口已实现。下文命令模式和 CLI 过滤仍属候选设计。返回 [路线图](./roadmap-1.2.0.md)。
+> 1.2.0 源码契约 · N12-15、N12-19。常驻入口与 [N12-16 命令模式](./console.md) 已在源码实现。按服务名过滤仍为候选设计。返回 [路线图](./roadmap-1.2.0.md)。
 
 ## 统一应用入口
 
@@ -10,7 +10,7 @@ import neton.application.Neton
 fun main(args: Array<String>) = Neton.run(args)
 ```
 
-也支持 `fun main() = Neton.run()`。省略参数等价于空数组，进程命令行覆盖不会自动传入。带参数和无参数形式都接受可选配置块。KSP 在应用编译单元中根据本地 @Controller、@Service、非空 neton.modules 或 neton.application=true 生成门面。库使用 neton.moduleId 仅贡献模块。无注解的显式 DSL 仍可直接使用 neton.core.Neton。禁止重复登记门面已选择的初始化器。
+也支持 `fun main() = Neton.run()`。省略参数等价于空数组，进程命令行覆盖不会自动传入。带参数和无参数形式都接受可选配置块。KSP 在应用编译单元中根据本地 @Controller、@Service、@Command、非空 neton.modules 或 neton.application=true 生成门面。库使用 neton.moduleId 仅贡献模块。无注解的显式 DSL 仍可直接使用 neton.core.Neton。禁止重复登记门面已选择的初始化器。
 
 1. 调用应用配置块，收集安装和绑定。按需登记外部模块、本地共享对象、服务工厂及 Controller 初始化器。应用可在初始化前显式绑定实现。
 2. 本地声明 Controller 或所选模块的 stats["routes"] 大于零时，生成器按编译路径上的 HttpComponent、RoutingComponent 分别提供默认安装。仅依赖 HTTP 库不触发监听。应用必须提供所需组件或等价绑定。旧清单缺少路由计数时使用显式安装。
@@ -19,13 +19,13 @@ fun main(args: Array<String>) = Neton.run(args)
 
 ## 执行模式规划
 
-下表为含 [Command](./console.md) 的目标行为。当前仅实现 HTTP 和常驻 [Service](./service.md) 的默认运行路径。
+下表适用于包含 [Command](./console.md) 的 KSP 应用。已有无命令应用保留原启动行为。
 
 | 输入 | 选择规则 | 结束条件 |
 |---|---|---|
 | 无子命令 | 有常驻入口时选择 serve。仅含命令时显示帮助。所有服务被禁用且无其他运行入口时报告配置错误 | 同所选路径 |
 | `serve` | 启动已配置的 HTTP 和启用的服务，按原约定启动 Jobs 等资源 | 停止信号、关键故障或最后一个常驻入口结束且无待重启任务 |
-| `serve --service game` | 仅启动指定服务及必要依赖，不隐式开放 HTTP。重复选项取并集，未知、禁用或缺依赖均在启动前失败 | 同 serve |
+| `serve --service game`（候选，暂不支持） | 仅启动指定服务及必要依赖，不隐式开放 HTTP。重复选项取并集，未知、禁用或缺依赖均在启动前失败 | 同 serve |
 | 业务命令 | 按需装配一次性执行环境，执行一个命令 | 清理后返回退出码 |
 | 帮助、版本、参数错误 | 只读取静态描述 | 不创建运行资源 |
 

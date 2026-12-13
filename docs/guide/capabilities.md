@@ -33,6 +33,7 @@ All of it wired by KSP at compile time rather than assembled at runtime.
 | Route lifecycle (1.2.0 candidate) | [Around interceptors and read-only completion observers](./route-lifecycle.md) |
 | [Application entry](./application-entry.md) (1.2.0 preview) | `Neton.run()`, generated registration and HTTP overrides |
 | [Services](./services.md) (1.2.0 preview) | Readiness, restart, draining, sessions, codecs, dispatch, coroutine scheduling and observation |
+| [Commands](./commands.md) (1.2.0 preview) | `@Command`, typed arguments, Logic injection, selective startup and exit codes |
 
 ## Left to the platform
 
