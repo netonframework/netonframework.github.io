@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/23/33/38/39/41/42/54（`49feebe8`，基线 `e3098601`，macOS ARM64 debug 应用 `a51b80d4bc7a34136278ac362a709470cdadfab65a94d96f39973a9a4ac068e4`，非签名候选）：16 次关键路径运行通过（含先单跑后随整套复跑的 Inbox Native）。真实 PostgreSQL 序列证明旧 Outbox 外层捕获 JOIN 失败后仍提前触发延迟写；修复后后续业务 SQL 可执行、延迟触发器不运行，事务按首个原因回滚。同步/异步 Inbox、RESULT、载荷引用及串行 Saga 复用现有会话的 rollback-only 证明；复验真实 HTTP、独立 PostgreSQL、MinIO 分片、联合迁移、计时器、原键与迟到 ACK。数据库事务身份测试 5 项、源码兼容 7 项通过。数据库 `checkKotlinAbi` 仍失败：新增 opt-in 桥检查与编译产物一致，但主线 migration 包仍有差异，含 MigrationConfig 与 MigrationResult.Aborted 原构造器和 copy 签名缺失；未覆盖这些基线，不能视为统一验收。
+
 DC-05/18/28/29/30/33/35/38/39/41/42/54（`e3098601`，基线 `dcef440f`，macOS ARM64 debug 应用 `3f15e5104541be0937775557d6b2b24155b2974a81fd9e2aa839e24647bb830f`，非签名候选）：18 组本机回归通过，含 Native、真实 Neton HTTP、独立 PostgreSQL 和 MinIO。脱组误报 Found 和激活回执漂移误报推送冲突均在修复前复现；主成员、其他成员或整组脱离均不按独立 EVENT 发送，正常消息不受阻，冻结后整组脱离拒绝出清单，修复后原清单一致。过期隔离历史迁移曾误拒，修复后核对两行原摘要、状态、次数及三项期限不变。Saga 空启动事务复核容量绑定，捕获 JOIN 冲突不执行延迟写；直传与分片预留及删除复核 owner 和存储，404 期间换绑保留回收义务。复跑两进程读写容量、分片强杀、原键与审计接续、联合迁移。其他驱动与签名候选统一验收仍待完成。
 
 DC-05/18/29/30/31/35/39/40/41/47/51/54（`dcef440f`，基线 `ef2f8f9d`，macOS ARM64 debug 应用 `858c4fc2c04e66a82a3f87be920db42bdb3a84c97f24ed20414f2b025bb5071a`，非签名候选）：18 组本机回归通过，含 Native、真实 Neton HTTP、独立 PostgreSQL 和 MinIO。锁住目标 writer 后替换激活回执，原有及缺失键、单条和整组状态、恢复审计、COMMAND 状态与 RESULT 证明拒绝给出确定结果；四组回归在修复前均复现误报。二次迁移后的串行 Saga 核验活动输入、容量槽和归档摘要，修复后按原键重放。RESULT 领取更新被吞、人工恢复时证据或写权限变化均回滚，保留原名额。复验 QUERY 取消、撤权与备份隔离、整池 RESULT 接续、业务表与 Inbox/Outbox、计时器及 MinIO 载荷联合迁移。其他驱动及同一签名候选验收仍待完成。
