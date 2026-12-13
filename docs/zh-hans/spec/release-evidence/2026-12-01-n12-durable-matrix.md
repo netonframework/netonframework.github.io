@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/35/39/40/41/54（`ff36e279`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 两跳切换和 MinIO 联合切库验证运行时、迁移计划及权威读取使用同一份本地登记。缺检查点的已绑定键、缺业务行、错预留队列及池绑定漂移返回 Unknown，真实缺键才返回 NotFound；池不符时审计不可作权威证明，写入、派发、RESULT 受阻。未登记的旧实例不能接管，普通新启动漏业务行整笔回滚，第三库缺行不能领取补偿或占用 worker，修复后原键、原审计可查且库存只释放一次。核对登记行存在性，不证明任意业务值。分组执行串行 Saga 默认场景、六种排空顺序、15 项原生 PostgreSQL 测试及 `durable_payload_joint_drain.py --with-saga` 通过；三进程满载 60 秒完成 74 个补偿流程。未替代同签名候选跨平台与发布级性能验收。
+
 N12-05/DC-05/18/23/49（`8236917c`，macOS ARM64，非统一候选）：真实 Neton HTTP 与独立 PostgreSQL `serial_saga_runtime.py --worker-fencing-only` 注入领取后丢失许可，领取回滚且无外发；真实扣款丢回包后分别错写尝试数、下次查询时间、trace 和操作，四次均回滚，四次重启只查原扣款，沿用原 trace 和不同 span，未二次扣款。`--drain-evidence-only` 验证旧端丢弃、替换或错误关联证据均不返回 RECORDED，修复后六种排空顺序均按原计划恢复。分组回归串行 Saga 默认场景、15 项原生 PostgreSQL 测试及 `durable_payload_joint_drain.py --with-saga` 通过，三进程持续 60 秒完成 80 个补偿流程。未替代统一签名候选。
 
 N12-05/DC-18/23/49（`60c58c89`，macOS ARM64，非统一候选）：`serial_saga_runtime.py --transition-integrity-only` 真实 Neton HTTP、独立 PostgreSQL 参与方依次完成预留、扣款、拒绝发货、退款和释放，每次派发后丢回包。五次 RESULT 结算共注入 22 次追踪、成功标记、后继尝试数或预留错写，全部拒绝且检查点、意图、占用快照不变；另验 RESULT 与补偿领取时错队列不能释放名额或发送。每步重启后原结果首次 APPLIED、再投 DUPLICATE，原键不变，五次投递同一 trace 且 span 独立，各业务一次。分组回归默认串行 Saga、15 项原生 PostgreSQL 测试、六种迟到结果顺序和 `durable_payload_joint_drain.py --with-saga` 通过；三进程满载 60 秒完成 78 个补偿流程。不替代同一签名候选跨平台和发布级 A/B。
