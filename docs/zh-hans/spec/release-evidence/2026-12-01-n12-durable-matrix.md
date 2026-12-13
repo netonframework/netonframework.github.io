@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/21/29/41/45/54（`397aed0d`，macOS ARM64 debug，SHA-256 `1881af048ea677c965ab44b359eb70c08d7f57e4266f6f0671f1dcbd69ee6191`）：V079 普通 EVENT 共享 writer 行，4096 个提交键以双向外键约束本库名额，复合写与 V055 保留独占保护。真实 Neton HTTP 与 PostgreSQL 两进程屏障通过同键同回执、异参冲突、最后一席、批量部分回滚、停用登记触发器不误提交、退休等待后拒绝。`durable_keyed_outbox.py`、`durable_outbox_copy.py`、`durable_outbox_continuation.py` 通过，含新旧库模式切换、恢复隔离和预留。`durable_cost.py` 保留原六组及 MinIO，加测共享三组，每组 128 次并发 16；共享 batch-join 128 次 gate、2688 次 SQL，WAL 1542523 字节，不宣称发布性能达标。上版 `41d0b970` Linux 49057285920 在 no-schema 请求 48 连接重置（进程存活，4 个 io_uring 描述符，connectionFaults=0），根因未定。
+
 DC-45（`41d0b970`，macOS ARM64 debug，SHA-256 `1c560b5be30c8dde54c30302f9411a645c8779d6ddc85971394d09b43facd5db`）：数据库原生测试及 `durable_cost.py` 真实 HTTP、PostgreSQL 16、MinIO 通过。六组各 128 次、并发 16，sqlx4k 的 size/idle 差值采样峰值均为 10/10；普通事务和未装表均 384 次 SQL、零 gate/reader。计时区外独占 writer 行，确认状态请求阻塞、放锁后原键成功，pg_locks.waitstart 采样最大 20007 µs。batch-join 128 次门控、2688 次 SQL，峰值 9 个等待者，最大观测等待 132901 µs。采样为下界，非全量等待；SQL 次数不替代协议往返，不据此评判发布性能或 Linux 断连。
 
 DC-05/11/18/21/23/26/39/41/45/49/51、N12-05（`71f8c02d`，macOS ARM64 debug，SHA-256 `c43d00f42b0ccb68a4c98b40fff0ee0346b33f9a2838a7fff7b99384f5a3fd20`）：旧版 PostgreSQL 触发器内越过排空或租约截止仍生成后继，过期 RESULT 也能隔离坏信封。修复后真实 Neton HTTP、独立 PostgreSQL 的 `serial_saga_runtime.py` 五种 settlement_lock 和 backup 通过：过期推进及后继额度回滚，原令牌释放，原计划切库、原键和回执接续，reserve 仅一次。`durable_result_outbox.py` 全脚本通过，坏信封由第三次领取隔离，仅一次告警；`durable_result_pool_group.py --reclaim-middle` 两跳 MinIO 回收、恢复隔离、预留、原审计和投递追踪通过。`durable_cost.py` 本机六组各 128 次并发 16 及热点读者通过；上版 `53a7de2b` Linux Backend CI 49056095777 的 DC-45 status 请求 78 断管，进程未退出，未定位根因，新增驱动及连接错误计数待 Linux 复核。不替代统一签名候选或发布级 A/B。
@@ -188,7 +190,7 @@ DC-18（`127ccba6`，macOS 原生 Neton HTTP + PostgreSQL）：实测修复前�
 | DC-42 | 部分 | 精确 DbContext、事务身份和所属协程、嵌套 JOIN、资源错配、关闭后失效和回滚已验。单连接真池耗尽时第二笔事务不进入事务体；持业务行锁调用载荷读取会先拒绝，不建租约、不进入 MinIO 回调。定时器锁等待有上限，保留更短超时且超时不推进世代；载荷引用超时回滚、原键重试与联合迁移目标保留短限额已验；同步、嵌套、异步 Inbox 写入及跨库退休、激活、载荷绑定、整池 RESULT 状态与审计受阻已验；其余桥接及通用等待组合未验。 |
 | DC-43 | 本机通过 | PostgreSQL 读取预约已提交而 HTTP 应答丢失，重启后原 token 只能被原 owner 消费一次；查证前无 GET。续期与回收共锁；在 reader 行锁上等到过期，预约不被消费、续租失败，均不得发起 GET 或返回成功。 |
 | DC-44 | 部分 | 真实 PostgreSQL 和 MinIO 中扣住旧 PUT/DELETE：活跃租约不能接管；到期接管保持原计划与冻结，旧控制者不能提交，迟到 I/O 不改写新绑定。PUT 尚未返回时强杀服务，迟到对象无引用；重启后原批次仍未提交，原控制凭据被接管后拒绝，继任者提交原批次一次。证据限于该 PostgreSQL/MinIO 迁移入口，不覆盖其他存储模式。 |
-| DC-45 | 部分 | 普通事务、状态、批量 JOIN 和 MinIO 热点读者已实测；已采样驱动层池占用与锁等待时长；仍需共享门闩、实际协议往返、Linux 断连复核及发布级同候选 A/B。 |
+| DC-45 | 部分 | 普通事务、状态、批量 JOIN 和 MinIO 热点读者已实测；已采样驱动层池占用与锁等待时长；V079 普通 EVENT 已验共享门控与同键并发；复合写仍独占，实际协议往返、Linux 断连复核及发布级同候选 A/B 未完成。 |
 | DC-46 | 本机通过 | 已获共享 gate 的旧批次跨期限仍能提交，接管尝试有界拒绝；接管成功后旧 token 重启仍不能写，新控制者能查原回执。 |
 | DC-47 | 部分 | 已实测新批次使旧核验失效、并发激活拒绝和旧控制者不能重核。通用串行 Saga 的迟到结果已按 writer 代次检查，退休源不能接受，激活目标只接受原身份的证据；Outbox 恢复决策与额度在清单和导入时核对，核验后漂移不能激活；其余迁移入口和统一候选仍待验。 |
 | DC-48 | 本机通过 | 两个控制者经真实 Neton HTTP 竞争三套 PostgreSQL 库，只有原计划绑定的目标能打开，另一预留目标拒绝；激活提交后丢回执、重启且控制权过期时仍能按原计划查回，源库不能重开。前置条件是资源已冻结。 |
