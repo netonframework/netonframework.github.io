@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+§8.12、DC-18/26/39/40/41/42/51/54（`a7b611a8`，基线 `913cb3e6`，macOS ARM64 debug `4029fc4cc0e915849aa98817d0af920dc23c6f29b302cf8ad58d745027a4a455`）：19 组本机验证通过，含串行 Saga Native 15 例。真实 Neton HTTP、独立 PostgreSQL 与 MinIO：共享 RESULT 池冻结、外部版本库存发布在延迟触发器关闭同步提交时均返回 503，序列证明故障已执行；迁移记录或库存未落地，原名额未丢失，恢复后沿原计划完成。补偿领取、续租、结算限制数据库等待；人工恢复排期被延迟改晚一天时拒绝确认，原状态不变，原命令重试仅审计一次。复验 Inbox、Outbox、计时器、批次、前向切换、混合资源组跨库接续、版本与启动键、满载恢复、补偿重试及到期结算。只证明上述路径，不替代其他驱动、全部停机竞争和统一签名候选验收。
+
 §8.12、DC-15/42/54（`913cb3e6`，基线 `c4d13afb`，macOS ARM64 debug `b581e21d9c27c26ad348aadb7e8359e384ff3bc15ddb440103778bbb1ed40031`）：12 组本机验证通过。显式选择 Durable 或串行 Saga 存储能力后，启动时核对 PostgreSQL 持久表、必要列、立即唯一键及部分索引谓词。真实 Neton 启动验证缺表、缺租约列、延迟唯一约束、规范消息及 Saga 意图索引错误被拒；修复后可启动。复验同步与异步 Inbox、HTTP 多目标投递、共享 RESULT、人工恢复、迁移批次、计时器、Checkout 前向切换和 MinIO 冻结版本复制。无表成本对照首次启动失败，补齐对照进程配置后原门槛复跑通过。仅覆盖选定表及键，不取代运行期事务与 writer 检查、其他驱动或统一签名候选验收。
 
 §8.12、DC-14/15/18/21/30/42/45/54（`c4d13afb`，基线 `052bdfdd`，macOS ARM64 debug `6abb3389c47e05ed2954174dc64d3fcd963d2c2eb02d13ff319d9f27ec862599`）：13 组回归及 1 次 Inbox 定向复验通过。PostgreSQL 16.9 主库 fsync、full_page_writes、synchronous_commit 均为 on，未配置同步备库。显式迁移后、接收工作前在每个写库调用 `db.verifyPostgresDurability()`，记录返回的提交模式和同步备库配置标记。DC03 在关闭同步提交或 nd_outbox 为 UNLOGGED 时拒绝启动；真实 HTTP 通过延迟触发器 SET LOCAL synchronous_commit=off，单目标、嵌套多目标、同步及异步 Inbox、Saga 启动均拒绝确认，业务与持久记录回滚，恢复后沿用原键。复验 QUERY 及 Outbox 备份隔离、共享 RESULT、计时器、MinIO 和跨库归档。128 次普通请求无表/有表均 384 次 SQL，批量/嵌套批量均 3977 次；不等于相对旧版无开销。只证明本地 WAL 和已接入的延迟写入复核点，不证明副本无损、所有后端能力或签名候选 A/B。
