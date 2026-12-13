@@ -30,7 +30,7 @@
 
 | 项目 | 选型 |
 |------|------|
-| 语言 | Kotlin 2.4.20 (Multiplatform) |
+| 语言 | Kotlin 2.5.0 (Multiplatform) |
 | 框架 | Neton 1.0.0-beta1 |
 | 编译 | Kotlin/Native → 原生二进制（.kexe） |
 | 数据库 | **PostgreSQL**（发行版唯一支持的数据库，见 §6.1） |
@@ -280,7 +280,7 @@ mount = "/platform"
 - infra：`infra_*`。
 - member / payment / platform：各模块自有前缀（见各仓库 sql 目录）。
 
-### 6.4 数据库升级命令（Neton Command 第一阶段）
+### 6.4 数据库升级命令（Neton Command）
 
 应用通过 KSP 注册单个 `@Command("migrate")`，用一个必填位置参数选择操作。
 入口在服务启动预检之前分流。命令复用模块迁移源、`MigrationEngine` 和原有文本输出，
@@ -314,8 +314,37 @@ mount = "/platform"
 
 `status` 同时命中多种状态时，失败优先于校验不一致，校验不一致优先于待执行。
 普通服务启动只做预检，发现待执行、失败或校验不一致时退出，绝不自动执行 `up`。
-部署端负责串行执行升级。回归入口为应用仓库的 `tests/migration/command.sh`，
+新旧版本混合部署时，部署端仍需串行执行升级。回归入口为应用仓库的 `tests/migration/command.sh`，
 使用原生可执行文件（可通过 `APP_BIN` 指定）和临时 PostgreSQL 集群。
+
+### 6.5 第二阶段命令契约
+
+遵循[框架迁移协议](../database-migration.md)。保留 §6.4 命令和默认文本，包括 Done.、Nothing to migrate. 和 Summary 行。正式 up 默认加锁。缺失历史对应脚本时 status、up 和预览返回 3，优先级低于失败记录。服务预检也拒绝缺失脚本。
+
+| 参数 | 约束 |
+| --- | --- |
+| `--dry-run` | 仅 up 使用。只读预览，无变更返回 0，存在待执行项返回 1，阻断按 §6.4。 |
+| `--lock-timeout=秒` | 仅实际 up 使用，非负 Int，默认 60。锁超时或丢失返回 2。 |
+| `--format=text\|json` | 三个操作均支持，默认 text。配置覆盖继续使用 `--env=...` 和 `--database.default.uri=...`。 |
+
+无效组合返回 64。预览只表示当前快照，不预留执行权。
+
+```sh
+./application.kexe migrate status --format=json
+./application.kexe migrate up --dry-run --format=json
+./application.kexe migrate up --lock-timeout=120
+./application.kexe migrate verify --format=json
+```
+
+在启用 `set -e` 的脚本中，预览退出码 1 表示有变更，须单独处理。只有真实升级才会等待锁。通过直连或会话池执行升级，事务级连接池无法保证持锁会话不变。
+
+JSON v1 的 stdout 只有一个对象。固定字段为 schemaVersion、command、action、dryRun、outcome（OK/PENDING/FAILED）、exitCode、historyTable、historyExists、summary、scripts、warnings 和 error。
+不可用的历史信息允许为 null。summary 计数为 executed、pending、applied、changed、missing、failed。未统计的计数填 0，不能根据失败报告的零值推断数据库为空。
+
+- status 列出所有脚本，changed 仅计校验和变化，missing 单独计数。预览使用相同计数，scripts 只列待执行脚本，按 order 从 1 起排列，版本为字符串。遇到阻断条件时以 error 为准。
+- 实际 up 的 executed 为此前已执行的数量，applied 为本轮已提交的数量，scripts 列出本轮已应用及失败脚本。verify 的 executed 为已校验数量，仅列出异常项。
+- error 为 null 或含 code、message、retryable 的对象。仅 MIGRATION_LOCK_TIMEOUT 标记为可自动重试。MIGRATION_LOCK_LOST 时先查历史，确认已提交范围。
+- 选择 JSON 后，参数解析失败（INVALID_ARGUMENTS）、配置错误（INVALID_CONFIG）、连接失败（DATABASE_CONNECT_FAILED）或启动失败（COMMAND_FAILED）也只输出一个对象。帮助仍输出文本。
 
 ---
 
