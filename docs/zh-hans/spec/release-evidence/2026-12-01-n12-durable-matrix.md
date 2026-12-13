@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-14/23/29/31/35/39/41/51（`07a722b9`，基线 `69419cca`，macOS ARM64 debug SHA-256 `c884c7a2f6016b75ec89efca9752161bfbd2bd24c6bc4b445ee145de4f76439f`）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO。本地与迁移后 Inbox/RESULT 有界等待逐次验权；RECEIVED 保持 202，两次权威读取之间无通知提交仍按原回执返回，撤权拒绝。修复只读查询旧 V032 表缺 last_failure，原迁移测试复跑通过。通用串行 Saga 本地原键查询、撤权、短等待、取消迁移一次退款及原生 20 项通过。Outbox 状态、RESULT 审计接续及 `durable_payload_joint_drain.py --with-saga` 验证原计划重启、旧写入隔离和 owner 交接。仅本机证据，不替代同一签名候选跨平台和性能验收。
+
 DC-12/DC-18/DC-39/DC-47/DC-54（`69419cca`，基线 `94986f63`，macOS ARM64 debug `70a7ce9e0a6f6e8c766678642383dabb334be32e2c7a7dcc497add5f972dca5c`）：真实 Neton HTTP 和独立 PostgreSQL 复现普通提交被嵌套写入抢占最后一个普通名额仍返回 200；共用事务出口复核后普通事件、双目标、QUERY 全部 503 且无残留，原键重试一次生效。Saga 归档写入被拦截时不留载荷漂移或冲突命令；源退休时延迟插入活跃 worker 租约使退休与名额释放整体回滚，按原计划恢复。普通及 V079 续接、QUERY、DC-30、多跳业务迁移、归档和审计重启、17 项串行 Saga Native、真实 MinIO 混合载荷联合切换与三库回收均通过。未替代统一签名候选、Linux/Windows 及性能验收。
 
 DC-05/DC-18/DC-40/DC-41/DC-51（`94986f63`，基线 `0696a440`，macOS ARM64 debug `89fe872422030afa65544ddd03e60c643d5a4de17c64d0124af4334274647976`）：真实 Neton HTTP、独立 PostgreSQL、MinIO。旧版丢失同池另一作用域的占用后误收新键（202）；现拒绝 503，延迟改写上限也回滚。V055/V079 下嵌套插入争用最后一个 Outbox 预留整笔回滚；串行 Saga 领取被拦截且待处理名额被删时恢复原占用、零尝试零发包。共享 RESULT 池全套、耗尽清扫、普通满载下补偿查询与到期让行、worker fencing、Inbox 与 Saga Native、混合载荷联合迁移 `--mixed-continuations` 和 `--reclaim-middle` 均通过。三库接续保留原键与审计、只兑换一次，备份不恢复写权，投递延续原 trace 并使用新 span。仅限本机，新增整池核验成本仍须同一签名候选做跨平台和发布级性能对照。
