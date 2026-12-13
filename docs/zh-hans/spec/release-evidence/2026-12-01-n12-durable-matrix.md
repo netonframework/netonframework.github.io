@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-30/31/39（`d95fb84a`，基线 `26e93aaa`，macOS ARM64 debug `b617111931519d4e6de0b70704ff05afa1dc4c2dee99578811b80300998385c7`）：真实双目标 Neton HTTP、独立 PostgreSQL 复现迟到证据入账时延迟触发器替换同组已确认回执仍报 APPLIED。修复后原租约在途、隔离后人工先到及证据先到均拒绝并整笔回滚，移除故障后按原键确认，两个接收方各执行一次。后两种顺序在独立目标库激活前拒绝审计与重放，退休源拒写、目标重启后原提交键、两个回执和唯一恢复审计一致，人工决定分别保持 APPLIED 和 CONFLICT。完整 HTTP 多目标脚本含 Saga Native 2 例、MinIO/Saga 联合排空通过。其他管理类型及统一签名候选仍待验。
+
 DC-05/11/39（`26e93aaa`，基线 `fb31be3e`，macOS ARM64 debug `4ef133b1ced9375e16659e3591ba916a0a1e91d8a322c76b6ac3b9ddae74554b`）：真实 HTTP/PostgreSQL 复现同一事务领取活跃 EVENT 改写已隔离记录。即时及延迟触发器故障下整批隔离与领取均回滚，未发送。移除故障后首批隔离 64 行，另两条活跃消息在锁住过期队首时均成功。QUERY 同轮领取改写隔离目标也已验证拒绝且无发送或查询。EVENT、QUERY、人工恢复与跨库对账、HTTP 多目标四组回归通过。非签名候选。
 
 DC-17/23/26/42/54（`fb31be3e`，基线 `155870ab`，macOS ARM64 debug `a333863640fd17235ce31403680f1c9637212f733b32cc6fdf8f7793b771bd91`）：6 组回归通过，含 17 个 Saga Native 用例、同步回执、异步 Inbox 含 Native、三服务 Checkout、取消迁移及 PostgreSQL/MinIO 联合排空。同步 applyInTransaction 拒绝已取业务锁但未准备的外层事务；同事务见证、捕获失败仍回滚、过期拒绝后合法写入可提交。Checkout 补偿查询对账走 finishWithDelivery，真实 PostgreSQL 见证交接写入前已持指定 Inbox 共享锁。RESULT 先于 ACK，2 秒租约到期时续租与结算均仍等锁，4 秒场景覆盖 3 秒锁超时，两者均拒绝旧代次并重启按原键对账、不重发。未替代其他资源及同一签名候选跨平台验收。
