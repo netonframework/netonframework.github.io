@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/11/39（`26e93aaa`，基线 `fb31be3e`，macOS ARM64 debug `4ef133b1ced9375e16659e3591ba916a0a1e91d8a322c76b6ac3b9ddae74554b`）：真实 HTTP/PostgreSQL 复现同一事务领取活跃 EVENT 改写已隔离记录。即时及延迟触发器故障下整批隔离与领取均回滚，未发送。移除故障后首批隔离 64 行，另两条活跃消息在锁住过期队首时均成功。QUERY 同轮领取改写隔离目标也已验证拒绝且无发送或查询。EVENT、QUERY、人工恢复与跨库对账、HTTP 多目标四组回归通过。非签名候选。
+
 DC-17/23/26/42/54（`fb31be3e`，基线 `155870ab`，macOS ARM64 debug `a333863640fd17235ce31403680f1c9637212f733b32cc6fdf8f7793b771bd91`）：6 组回归通过，含 17 个 Saga Native 用例、同步回执、异步 Inbox 含 Native、三服务 Checkout、取消迁移及 PostgreSQL/MinIO 联合排空。同步 applyInTransaction 拒绝已取业务锁但未准备的外层事务；同事务见证、捕获失败仍回滚、过期拒绝后合法写入可提交。Checkout 补偿查询对账走 finishWithDelivery，真实 PostgreSQL 见证交接写入前已持指定 Inbox 共享锁。RESULT 先于 ACK，2 秒租约到期时续租与结算均仍等锁，4 秒场景覆盖 3 秒锁超时，两者均拒绝旧代次并重启按原键对账、不重发。未替代其他资源及同一签名候选跨平台验收。
 
 DC-05/14/18/23/54（`155870ab`，基线 `709e5f37`，macOS ARM64 debug `3a6b0daf4c19df964751b97721503250cc965002033dfa113dc35584ca3d504e`）：真实 HTTP/PostgreSQL 复现异步 Inbox 重投触发延迟改写后仍返回 202。修复后待处理、终态、别名重投均返回 503 UNKNOWN，原载荷未变、标记回滚。自动 RESULT 同轮隔离耗尽记录后领取另一条，即时及延迟触发器改写前一条均整笔回滚，未发 HTTP，重启原键只确认一次。异步 Inbox 全脚本含 Native、共享预留、重试耗尽及 MinIO/Saga 联合排空通过。非统一签名候选。
