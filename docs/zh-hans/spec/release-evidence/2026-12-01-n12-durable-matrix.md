@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/11/18/21/23/30/33/38/39/41（`df0a5855`，基线 `aea273f9`，macOS ARM64 debug `20fbbdc430997f2f8e5651c3f1155b89f94de103dfbac773b7670897a75476a7`）：12 组关键路径及追加 1 组直传/分片删除恢复通过。真实 Neton HTTP 和独立 PostgreSQL 复现 EVENT、QUERY 在锁定后被 BEFORE 触发器跳过写入却提交副作用；修复后领取、确认及 QUERY 轮询回滚，重启保留原键与回执，业务只生效一次。串行 Saga 执行槽满告警、补偿预留、取消重启与迟到退款已验。RESULT 过期领取、清扫时 Inbox 决议漂移和确认释放容量时注入 SQLSTATE 53100 均未误确认；非物理磁盘耗尽。复验备份回退、断网、两跳迁移及 MinIO 联合交接；直传和分片均仅删除一次且保留新版本。非统一签名候选，不替代跨平台与性能验收。
+
 DC-28/31/39/40/41/42/47/49（`aea273f9`，基线 `49feebe8`，macOS ARM64 debug 应用 `98b26523ebd9978976a53eada1177bf7857932d42146925ecdfd5a07743a2cdb`，非签名候选）：10 组 Native、真实 HTTP、独立 PostgreSQL、MinIO 关键路径通过。审计读阻塞期间提交退休标志，修复前同键异参误报 409，修复后命中、缺失、异参均 503 UNKNOWN；旧库计时器或审计漂移拒绝出具证明，延迟恢复隔离使预留、冻结、激活回滚。串行 Saga 归档核对版本与原命令，恢复要求确有派发和检查点推进，修复后原键可查；复验两跳、整池 RESULT 与联合迁移。上轮数据库 ABI 差异已解决：保留四个原签名，清单只增不删，PostgreSQL、MySQL、SQLite 驱动 checkKotlinAbi 和 7 项源码兼容通过；真实数据库契约只跑 PostgreSQL，报告执行标记已核验。不得替代统一签名候选。
 
 DC-05/18/23/33/38/39/41/42/54（`49feebe8`，基线 `e3098601`，macOS ARM64 debug 应用 `a51b80d4bc7a34136278ac362a709470cdadfab65a94d96f39973a9a4ac068e4`，非签名候选）：16 次关键路径运行通过（含先单跑后随整套复跑的 Inbox Native）。真实 PostgreSQL 序列证明旧 Outbox 外层捕获 JOIN 失败后仍提前触发延迟写；修复后后续业务 SQL 可执行、延迟触发器不运行，事务按首个原因回滚。同步/异步 Inbox、RESULT、载荷引用及串行 Saga 复用现有会话的 rollback-only 证明；复验真实 HTTP、独立 PostgreSQL、MinIO 分片、联合迁移、计时器、原键与迟到 ACK。数据库事务身份测试 5 项、源码兼容 7 项通过。数据库 `checkKotlinAbi` 仍失败：新增 opt-in 桥检查与编译产物一致，但主线 migration 包仍有差异，含 MigrationConfig 与 MigrationResult.Aborted 原构造器和 copy 签名缺失；未覆盖这些基线，不能视为统一验收。
