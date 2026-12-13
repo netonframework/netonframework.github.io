@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/21/23/30/39/41、N12-05（`65f65618`，macOS ARM64，非统一候选）：真实 Neton HTTP 与独立 PostgreSQL 验证在途 QUERY 追踪改写时原 ACK 不交接，重投返回同一回执；终态插入触发器改写轮询尝试次数时终态与改写同事务回滚，重启只查原回执、业务只执行一次。RESULT 租约被延长 100ms 后旧 ACK 不能确认，重新领取按原报文确认一次；合法缩短租约及过期拒绝仍通过。Durable 原生测试及 `durable_query_command.py`、`durable_result_outbox.py`、`durable_result_pool.py`、`durable_result_pool_move.py`、`durable_dc30_sender_results.py`、`durable_dc30_http_fanout.py` 全通过。上一提交 `6afb571e` 的 Backend CI 49076703285 Linux Durable 主任务与五组通过，但 Linux x64 传输稳定性解析依赖连续六次遇 Maven Central 429，工作流排队期间 GitHub 拒绝单项重跑；不计 CI 通过。
+
 DC-05/18/21/23/30/39/40/41、N12-05（`6afb571e`，macOS ARM64，非统一候选）：真实 Neton HTTP 与独立 PostgreSQL 验证 QUERY 发送领取改写追踪、轮询领取替换回执均回滚，故障阶段不发对应请求，恢复后原回执完成、仅一次发送和入账；RESULT 丢 ACK 后再领取改写尝试次数或追踪均回滚，无新增发送，原名额仍占用，恢复后按原报文确认。三库连续迁移初跑退役遇到 503 BUSY，改用既有屏障确定性等待旧进程两路扫描，保留同一进程切换前后拒写和退役 200 断言。最终 Durable 原生测试及 `durable_query_command.py`、`durable_result_outbox.py`、`durable_result_pool.py`、`durable_result_pool_move.py` 全部通过，含备份隔离、审计接续及容量恢复。上一提交 `1fc5727f` Backend CI 49073880150 的 Linux Durable 主任务和五分组通过，不代表完整 CI 或本次候选通过。
 
 DC-05/11/18/21/30/39/50、N12-05（`1fc5727f`，macOS ARM64，非统一候选）：真实 Neton HTTP 与独立 PostgreSQL 验证 EVENT 领取前后触发器改写载荷或追踪时事务回滚，仍为 READY、零尝试、无网络投递。交接清空追踪、替换载荷、增大重投额度及把待重试改为隔离均回滚；重启按原信封和追踪根仅生效一次。最终构建通过 Durable 原生测试、`durable_outbox_trace.py`、`durable_outbox_dispatch.py`、`durable_outbox_evidence.py`、`durable_outbox_backup.py` 和 `durable_dc30_http_fanout.py`，覆盖 60 秒断网及 SQL 时钟偏移、备份隔离、恢复名额和 8192 条跨库迁移审计。新增 PostgreSQL 指纹成本未做发布级 A/B。上一提交 `b10bd697` Backend CI 49071406345 Linux Durable 主任务与五分组通过，不代表整条 CI 通过。
