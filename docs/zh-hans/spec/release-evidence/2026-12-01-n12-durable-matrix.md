@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-12/28/32/54（`97fd587d`，macOS ARM64，非统一候选）：`fireWhen` 资格拒绝、旧版本或旧 owner 和独立 `retire` 拒绝均回滚前置回调的本地写入。真实 Neton HTTP 双实例及 PostgreSQL 在拒绝、强杀、重建及归档竞争中核对计数，只有两次成功归档与一次成功触发留下对应写入。Durable 原生 6 项、`durable_control.py`、`durable_timer_migration.py`、`durable_saga.py` 全部 17 个 Checkout 场景通过。上一提交 `e023a077` Linux Backend CI 49063931648 的 Durable 主任务和五组分片全部成功，含 DC-45 与 MinIO 联合迁移；依赖基线 HTTP 429，本机在线复核通过不替代远端，也不计入统一候选。
+
 DC-18/21/39/41/45/51/54（`e023a077`，macOS ARM64，非统一候选）：修复 Linux 49059687324 联合计时器准备时未设置宿主 150ms/900ms 限制的问题，独立与联合入口共用设置和清理，保留原断言。用打包校验后解包的同一原生程序、真实 Neton HTTP、独立 PostgreSQL 和 MinIO 跑通 `durable_timer_migration.py`、`durable_payload_joint_drain.py --with-saga`、`durable_result_pool_group.py --reclaim-middle`、`durable_payload_read_cost.py`，覆盖中断同计划恢复、旧写入隔离、原键及审计、单次效果、第三库回收和 16 个有效读者。另强制屏障报错确认保留失败并只附数量及状态。49060767114 Durable 超时，Linux KSP 与 PostgreSQL 依赖下载 429；Backend CI 改为校验同一归档后五组并行必过，逐项核对 52 条命令未删减，Linux 重跑及 DC-45 偶发失败仍待确认。
 
 DC-18/26/31/36/39/41/42/47（`8219f97c`，macOS ARM64 debug，SHA-256 `f684ee306cc68acd839382d999308b000429e19b65d6cb5a61f9267e20937fef`）：真实 Neton HTTP 三服务、独立 PostgreSQL，`durable_saga.py` 的 17 个场景及 `saga_cancel_drain.py` 通过。旧版续租在写入内超期仍返回 RENEWED；修复后续租、交接、重试、处置审计越过原租约和交接跨排空截止均回滚，重启按原回执查证、库存仅释放一次。人工恢复在记录锁、审计插入或查询等待中撤权不返回决定、不增额度；锁超时明确 503。目标漏写处置审计、漏写冲突决定或改写证据都回滚整体激活，同计划恢复后原键可查。另 `e380bad3` Linux Backend CI 49058630917 的 Durable HTTP crash and receipt contracts 步骤成功（含 DC-45），不代表全工作流或统一候选通过。
@@ -211,7 +213,7 @@ DC-18（`127ccba6`，macOS 原生 Neton HTTP + PostgreSQL）：实测修复前�
 | DC-51 | 部分 | 两套 PostgreSQL 与两套真实 MinIO 验证过期控制者不能提交、未绑定的复制对象可回收。管理型源的目标 owner 原子发布、撤权与回收已通过。专用闭合外部源已验证冻结库存复核、独立存储隔离、直传和分片在同一计划发布及重启按原键恢复。该 profile 已与第二个 PostgreSQL 资源共享真实组屏障，组成员不可替换、任一所需证明缺失不激活。已验证活跃串行 Saga 的协调器在同组的闭合载荷和带预留的真实 Outbox 激活后最后开放，并审计同组原回执。V062–V064 已验版本化直传与分片的冻结后精确复制，以及与 Outbox 续接和活跃 Saga 的同组切换。混合管理型和版本化载荷已实测组切换后读中撤权、目标独立回收和审计重放；V073 已验直传、分片和管理型对象转为独立不可变键后连续两跳，旧库停止读取，原批次键、owner、内容和审计接续；统一候选仍待验。 |
 | DC-52 | 本机通过 | 原目标按同一计划查回原激活回执。同名新库登记新 incarnation/epoch 并核验 manifest 后，旧退休凭据仍不能激活新库；新库保持 FROZEN，无激活回执或写入开放。 |
 | DC-53 | 本机通过 | 真实 Neton HTTP、两套 PostgreSQL 与两套 MinIO 已验批次提交丢响应、用不同物理 key 重试返回首批绑定、孤儿回收。源对象已经删除且两端读取路径被锁时，重启仍只查目标库取回原批次回执和绑定，未重新上传。 |
-| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue`、Inbox 与 RESULT 已复用内部事务证明。管理型载荷引用在 `db.transaction(catalog)` 内先取得迁移 gate，再执行 owner 锁及引用写入；经 broker 的分片引用使用 `db.transaction(broker)`，闭合与版本化 profile 已分别验证迁移排空。本地、路由定时器和 Checkout 取消／定时器管理命令已验在业务锁前准备闸门，已有命令绕过闸门查回原回执。普通目录、直传、分片和迁移后 owner 引用已接桥；同步 Inbox 效果、Outbox 和普通载荷引用已验外层捕获嵌套写入失败仍回滚。定时器 owner 的四类直接写拒绝未准备的外层事务；其他 Durable 写入口仍需逐项核对。 |
+| DC-54 | 部分 | 有界 Outbox 的公开 `enqueue`、Inbox 与 RESULT 已复用内部事务证明。管理型载荷引用在 `db.transaction(catalog)` 内先取得迁移 gate，再执行 owner 锁及引用写入；经 broker 的分片引用使用 `db.transaction(broker)`，闭合与版本化 profile 已分别验证迁移排空。本地、路由定时器和 Checkout 取消／定时器管理命令已验在业务锁前准备闸门，已有命令绕过闸门查回原回执。普通目录、直传、分片和迁移后 owner 引用已接桥；同步 Inbox 效果、Outbox 和普通载荷引用已验外层捕获嵌套写入失败仍回滚。定时器 owner 的四类直接写拒绝未准备的外层事务；触发及独立归档已验前置检查拒绝后本地写入回滚；其他 Durable 写入口仍需逐项核对。 |
 
 本机入口：`tools/ci/durable_dc03.py`、`tools/ci/durable_receipt_boundary.py`、`tools/ci/durable_saga.py`。同一份 macOS ARM64 debug 二进制（SHA-256 `69f361baefd4fd5e2834d5e2620efa1b96f9888da826dacf6dfdb3a3c0ee620b`）复跑通过 DC-01/DC-03、回执与事务边界、八个 Saga 专项以及 CQRS 投影。节点摘除和 Consul 的独立本机证据见 [N12 本机组合验证](2026-12-01-n12-service-rollout.md)。统一候选验收还须补跨服务追踪和发布级隔离性能对照，不用本机 debug 数据替代。
 
