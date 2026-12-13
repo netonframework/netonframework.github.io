@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/21/23/39/40/41/50（`c8bb6fdb`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_pool.py` 验证跳过占用、替换操作、改写期限、禁用容量保护均返回 503，未留下 Inbox、RESULT、占用或业务效果。恢复后两作用域争用唯一名额，别名与原键共用原占用，丢 ACK 重启和追踪错写回滚通过。`durable_result_outbox.py` 定向验证非共享绑定期限错写拒绝、按原键重试跨库接续及共享池耗尽清理。`durable_result_pool_move.py` 全部场景通过，含三库两跳、租约中确认、原审计保留、损坏快照回滚及恢复隔离。未替代统一候选验收。
+
 DC-05/18/23（`46cfe15a`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_outbox.py` 定向验证截止已过和共享池尝试耗尽两条清理路径。分别注入跳过更新、误写 CONFIRMED、篡改 wire，均告警并回滚原行；移除故障后重启只进入 NEEDS_ATTENTION，未再次发送，原业务仅一次。V057/V075 单名额池在故障和恢复后均保留原回执占用。另验客户端与 worker 超时的八次上限、租约中迟到证明、跨库审计接续。共享池清理用例预置第八次尝试，未将其计作八次真实发送。
 
 DC-18/21/23/39/41/49/51（`eb6a36fb`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `serial_saga_runtime.py` 验证通道错写、租约延长回滚，投递前许可被替换不发请求，业务提交后替换许可则旧 ACK 不结算也不释放新许可，重启按原键查询。三进程持续饱和 60 秒完成 78 个补偿流程，每步仅一次业务效果；排空后迟到 RESULT 六种场景均仅推进一次。15 项原生测试及独立磁盘耗尽恢复通过。`durable_payload_joint_drain.py --with-saga` 联合 MinIO 验证业务表、Inbox、Outbox、载荷与计时器回执共同约束激活，重启后旧库拒写，原键和依赖审计保留，载荷 owner 可解除绑定。未替代跨平台和发布级性能验收。
