@@ -35,3 +35,13 @@
 | NET-03 | `service-http-tcp` 两入口共享 Logic 和缓存，停机时撤销就绪、拒绝新工作，在途操作有界结束，数据库最后释放。 |
 
 QUIC 和 WebSocket 适配另行验证，不由 TCP 结果推定。验收记录依赖坐标、源码或发布来源、目标平台、端口释放和线程回收证据。参见 [Actor 后续研究](./actor.md)。
+
+## 本机复核 · 2026-12-13
+
+[框架提交 71f23bbc](https://github.com/netonframework/neton/commit/71f23bbc52efb186461460b34973c4928d0b3c2d) 在 macOS ARM64、Kotlin/Native 2.4.21、Gradle 9.7.1 下通过 Core 113、HTTP 346、KSP 80 项测试和 ABI 检查。ServiceRecoveryTest 用虚拟时钟覆盖退避上限、稳定重置、启动超时、旧代信号、清理失败、重复停机和传递依赖恢复。
+
+- NET-01 原生回显、端口冲突、停机和同端口重绑通过。
+- NET-02 `examples/service-msgtrans` 为源码示例，无 Maven 发布任务。只有该示例引入 `com.netonstream:msgtrans:0.5.1`。独立 v1 客户端验证响应关联、慢连接背压、其他连接继续收发以及关闭后端口重绑。
+- NET-03 混合进程分别占用 HTTP 和 TCP 端口触发启动失败，均未发布 Ready，另一端口可重新绑定。存储夹具使用独立 Redis 7.4.2 和 SQLite 内存数据库。TCP 更新后 HTTP 回源，外部核对并删除 Redis 值后 HTTP 再次读回，SIGTERM 后两个端口可重绑。
+- 开发过程中的 120 秒负载采样共 327 轮，每轮 48 个客户端各读 50 次，限制 2 个在途与 1 个排队。成功 246356 次，BUSY 538444 次。进程 RSS 首轮前 35216 KiB、末轮后 58272 KiB。此为过载观察，不能据此判断长时间内存稳定性。最终构建另行通过单轮回归。
+- 四个示例及混合存储版本均已交叉链接 Linux x64。Linux 运行验收由 service-runtime 工作流执行，尚待核实。数据库关闭顺序由生命周期测试及源码核对，未单独采集真实连接池的关闭时间线。
