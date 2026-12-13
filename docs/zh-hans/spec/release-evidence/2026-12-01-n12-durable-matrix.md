@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+N12-05/DC-14/18/23/30/50（`0ff9d669`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_outbox.py` 定向运行普通、预留及 CALLBACK 迁移。预留路径首次插入后丢失追踪或替换父 span、普通路径提前写入虚假终态，均实测 503 UNKNOWN、无 Inbox/RESULT 残留及业务效果；重试后源端停止投递，目标沿用原回执。预留及 CALLBACK 丢确认重启后沿用原 trace、不同尝试使用独立 span，未重复执行业务。`durable_result_pool.py` 全部场景通过，含别名重放、停机、备份隔离及追踪错写回滚。未替代统一候选验收。
+
 DC-18/21/23/39/40/41/50（`c8bb6fdb`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_pool.py` 验证跳过占用、替换操作、改写期限、禁用容量保护均返回 503，未留下 Inbox、RESULT、占用或业务效果。恢复后两作用域争用唯一名额，别名与原键共用原占用，丢 ACK 重启和追踪错写回滚通过。`durable_result_outbox.py` 定向验证非共享绑定期限错写拒绝、按原键重试跨库接续及共享池耗尽清理。`durable_result_pool_move.py` 全部场景通过，含三库两跳、租约中确认、原审计保留、损坏快照回滚及恢复隔离。未替代统一候选验收。
 
 DC-05/18/23（`46cfe15a`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_outbox.py` 定向验证截止已过和共享池尝试耗尽两条清理路径。分别注入跳过更新、误写 CONFIRMED、篡改 wire，均告警并回滚原行；移除故障后重启只进入 NEEDS_ATTENTION，未再次发送，原业务仅一次。V057/V075 单名额池在故障和恢复后均保留原回执占用。另验客户端与 worker 超时的八次上限、租约中迟到证明、跨库审计接续。共享池清理用例预置第八次尝试，未将其计作八次真实发送。
