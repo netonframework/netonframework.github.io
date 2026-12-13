@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/20/54（`a5f381f9`，macOS ARM64，非统一候选）：`serial_saga_runtime.py --enlisted-start-only` 真实 Neton HTTP + PostgreSQL 验证 `db.transaction(runtime)` / `enqueueStart`。无事务、未准备外层、子协程及嵌套独立 start 被拒；显式回滚及捕获键冲突后继续写均不留业务行、键、检查点、意图或占用；阻塞业务表时独立连接五表均不可见，提交后各一行。满额拒绝新键，重启后两种入口返回原 ID，库存只预留一次。另分组回归串行 Saga、15 项原生 PostgreSQL 测试、三进程持续 60 秒满载完成 80 个补偿流程；隔离磁盘耗尽启动/领取/退款/归档及 `durable_payload_joint_drain.py --with-saga` 联合 MinIO 迁移通过。后两组为既有入口回归，不代表新业务表自动参与跨库迁移，未替代统一候选。
+
 DC-15/20/42/54（`4262082a`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_receipt_boundary.py` 在同步 Inbox 插入后及业务 SQL 后分别替换回执 ID、删除回执、篡改摘要。独立接收和嵌套 JOIN 共 12 种组合均返回 503 UNKNOWN；序列见证外层捕获后继续写入，最终回执、账本和后续写入均回滚。恢复后原键只生效一次，重启查得原回执。`durable_async_inbox.py` 含两项原生 InboxTransactionPostgresTest、`durable_inbox_migration.py`、`durable_inbox_backup.py` 通过。未替代其他写入口或统一候选验收。
 
 DC-05/14/18/21/25/26/35（`8fa5dc04`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_async_inbox.py` 验证别名误指另一笔已完成消息时查询与重投均为 503 UNKNOWN，修复后原回执不变。直接申请短租约和领取提交时缩短租约各覆盖成功与拒绝，终态 UPDATE 跨过有效截止时业务、回传意图和终态均回滚，重启仅原回执完成。`durable_inbox_migration.py` 验证同步和异步目标库原消息调用 ID、摘要或期限变化时权威查询均为 Unknown，拒绝别名重放，修复后原回执可查。`durable_inbox_backup.py` 与 `durable_result_pool.py` 备份隔离、共享预留、停机和追踪回归通过。未替代统一候选验收。
