@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/21/39/50（`f7e8d428`，macOS ARM64，非统一候选）：真实 Neton HTTP 接收方提交后扣住 ACK 并强杀发送方，独立 PostgreSQL 从 LEASED 归档恢复到封存库。`durable_disk_full.py` 定向执行 `run_event_reconciliation`：在线及隔离对账写入均实测隔离表空间 ENOSPC、SQLSTATE 53100、明确告警及 HTTP 503，失败未改回执和尝试次数；释放空间重启后按原操作键先 APPLIED 再 ALREADY_APPLIED，原回执只结算一次，业务 7/1，备用代次保持不可写。另定向通过 `run_payload_reference`（MinIO 引用、读取租约与续租释放实盘故障），完整通过 `durable_outbox_backup.py`、`durable_outbox_evidence.py`，含人工恢复与证据两种顺序、8192 条满载迁移丢末批响应后原审计接续。未计作完整磁盘矩阵或跨平台结论。
+
 DC-21/40/47/50/51（`8e38a746`，macOS ARM64，非统一候选）：Inbox、Outbox、载荷恢复在封存事务内核对批次版本连续性、前后游标和本地切换回执；Inbox/Outbox 同步封存载荷绑定和原键映射。`durable_outbox_continuation_move.py --with-restore` 实测缺映射表、批次起点错误、版本跳号、末游标漂移和激活摘要不符均回滚，原备用库代次及空提交表不变，正常归档再次恢复后两代均不可投递。`durable_inbox_backup.py`、`durable_inbox_migration.py`、`durable_outbox_backup.py`、`durable_external_payload_migration.py` 和 `durable_result_pool_group.py --reclaim-middle` 通过；真实 Neton HTTP、独立 PostgreSQL 与 MinIO 验证旧写者隔离、分组重启原键查回及审计保留、直传与分片闭合后迁移、恢复槽位及后台追踪。仅证明本地一致性，不能据此认定备份最新或恢复写权限。
 
 DC-34/44/46/47/48/50/53（`5fcb496f`，macOS ARM64，非统一候选）：真实 Neton HTTP 与独立 PostgreSQL 在通用批次提交中分别改写游标、控制令牌、回执 ID、外部幂等键、载荷大小，均拒绝并回滚，原核验、映射及 STAGED 对象保留。退休清单或激活引用的退休 ID 被替换时仍 FROZEN，无新回执或开放效果。已准入持锁批次跨租约到期可提交，接管后旧令牌被拒，原键重放只返回原绑定。强杀、丢响应、重建目标、RESULT 对账与审计迁移、多目标 Outbox HTTP 和两例原生、PostgreSQL/MinIO `--reclaim-middle` 两跳联合迁移均通过。未覆盖其他存储驱动或统一候选。
