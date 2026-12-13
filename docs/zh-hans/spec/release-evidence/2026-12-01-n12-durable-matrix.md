@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/28/32/37/54（`c69f71bb`，macOS ARM64，非统一候选）：真实 Neton HTTP 与 PostgreSQL `durable_control.py`、`durable_disk_full.py` 定向 `run_timer_writes` 验证 owner 重建、排程插入、领取、续租、释放、触发、代次推进、循环触发与管理取消九处错写及实盘 53100，失败均保留原计时器、业务、命令与审计，磁盘耗尽返回 503 并告警，恢复后原身份只生效一次。`durable_timer_migration.py` 及 `durable_payload_joint_drain.py --with-saga` 通过，含跨库中断原计划接续、过期 token 拒绝、回执查证、MinIO 与 Saga 多资源屏障。
+
 DC-05/14/18/23/26/39、N12-05（`6ff577ca`，macOS ARM64，非统一候选）：Async Inbox 领取核对原输入与租约，成功及拒绝提交前复核输入、终态和 owner 释放；RESULT 从领取到确认核对原业务决定、绑定及追踪，结算复核预定重试时刻。真实 Neton HTTP + PostgreSQL 下 `durable_result_outbox.py` 入口全部场景分五组通过，含新增的 Inbox 三类错写、RESULT 领取后或确认时业务结果错写、重试时间错写、并发变更阻断旧 ACK；原键恢复不重复生效，重投原 trace 使用独立 span。迟到证明用例在提交后暂停 worker，不改写调度。修复隔离与正常确认共用语句的 22P03 绑定问题后，独立 PostgreSQL 连续八轮坏信封后健康消息首次确认且无数据库 ERROR。`durable_inbox_migration.py`、六项 RESULT 实盘耗尽及 `durable_result_pool_group.py --reclaim-middle`（含 MinIO、两跳、审计与原预留）通过。仅 SQL 分行后重建并复测 Inbox 三类错写和迁移。未代替统一候选及性能门槛。
 
 DC-18/21/39/50（`f7e8d428`，macOS ARM64，非统一候选）：真实 Neton HTTP 接收方提交后扣住 ACK 并强杀发送方，独立 PostgreSQL 从 LEASED 归档恢复到封存库。`durable_disk_full.py` 定向执行 `run_event_reconciliation`：在线及隔离对账写入均实测隔离表空间 ENOSPC、SQLSTATE 53100、明确告警及 HTTP 503，失败未改回执和尝试次数；释放空间重启后按原操作键先 APPLIED 再 ALREADY_APPLIED，原回执只结算一次，业务 7/1，备用代次保持不可写。另定向通过 `run_payload_reference`（MinIO 引用、读取租约与续租释放实盘故障），完整通过 `durable_outbox_backup.py`、`durable_outbox_evidence.py`，含人工恢复与证据两种顺序、8192 条满载迁移丢末批响应后原审计接续。未计作完整磁盘矩阵或跨平台结论。
