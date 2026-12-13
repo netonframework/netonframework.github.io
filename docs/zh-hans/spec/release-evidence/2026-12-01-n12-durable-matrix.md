@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/14/18/23/54（`61164bb8`，macOS ARM64，非统一候选）：真实 Neton HTTP + PostgreSQL 验证终态写入后 RESULT 报文、计划投递时间、发送期限或确认状态被改写均回滚业务与队列，保留原 RECEIVED 和追踪，重启后只生效一次。领取时改写原退避时间或失败原因不发请求、不释放共享名额。截止测试改由实际 sink 配置 5 秒期限并核对落库值，行锁阻塞匹配 ACK 至过期后仍为 NEEDS_ATTENTION、只发一次。`durable_result_outbox.py` 全场景分组、`durable_result_pool.py`、`durable_result_pool_move.py` 和 PostgreSQL + MinIO `durable_payload_joint_drain.py --with-saga` 通过。未替代统一签名候选 Linux、Windows 或发布级 A/B。
+
 DC-18/21/30/54、N12-05（`d02c17ef`，macOS ARM64，非统一候选）：真实 Neton HTTP + PostgreSQL 先复现父子预留写入返回后业务触发器改写父消息追踪仍返回 200。事务桥现于最外层业务块返回后复核新信封及命令目标；V055 单独及叠加 V079 均拒绝该改写，业务、父键、预留和消息整笔回滚。另验嵌套 JOIN 后改消息 ID、扇出成员预算、QUERY 报文或 CALLBACK 追踪均不提交，原键可重试。`durable_keyed_outbox`、`durable_outbox_continuation`、`durable_dc30_http_fanout`（含两项原生测试）、`durable_outbox_trace`、`durable_outbox_continuation_move --with-restore`、`durable_query_command`、`durable_callback_fanout` 和 PostgreSQL + MinIO `durable_payload_joint_drain --with-saga` 均通过。未验证所有存储驱动、跨平台或发布级 A/B。
 
 DC-12/18/28/39/40/41（`bf0bda80`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL 两跳迁移。修复前未登记业务表的实例仍可读取归档回执；修复后缺登记、错池或池绑定漂移均拒绝归档、取消、恢复回执，恢复绑定后原回执可查。第二次切库后锁住业务行并发删除，归档等待后拒绝，输入与版本不变且无命令残留；恢复业务行后原命令只归档一次，启动键和前代审计仍可查。15 项原生 PostgreSQL 测试、六种迟到 RESULT 顺序、自动接管、备份隔离、MinIO 联合迁移和三进程持续满载（74 个补偿流程）通过。未覆盖所有存储驱动及统一候选跨平台与性能验收。
