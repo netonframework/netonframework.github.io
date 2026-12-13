@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-33/DC-38（`7783564c`，基线 `d95fb84a`，macOS ARM64 debug `8f0b6e3f537537720a73d219bbf03232f56e35ac94388e58f328a7356302fc29`）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO 回收两条托管载荷，延迟触发器撤销首条 cleanup_final，旧版误报 200/2；修复后返回 409，首条保留 RETIRING 并按原键重试成功，第二条已独立结清。`durable_payload.py`、直传闭合 Native、直传及分片精确版本删除恢复、`durable_payload_joint_drain.py --with-saga` 通过。仅为本机证据，未替代签名候选、跨平台或性能验收。
+
 DC-30/31/39（`d95fb84a`，基线 `26e93aaa`，macOS ARM64 debug `b617111931519d4e6de0b70704ff05afa1dc4c2dee99578811b80300998385c7`）：真实双目标 Neton HTTP、独立 PostgreSQL 复现迟到证据入账时延迟触发器替换同组已确认回执仍报 APPLIED。修复后原租约在途、隔离后人工先到及证据先到均拒绝并整笔回滚，移除故障后按原键确认，两个接收方各执行一次。后两种顺序在独立目标库激活前拒绝审计与重放，退休源拒写、目标重启后原提交键、两个回执和唯一恢复审计一致，人工决定分别保持 APPLIED 和 CONFLICT。完整 HTTP 多目标脚本含 Saga Native 2 例、MinIO/Saga 联合排空通过。其他管理类型及统一签名候选仍待验。
 
 DC-05/11/39（`26e93aaa`，基线 `fb31be3e`，macOS ARM64 debug `4ef133b1ced9375e16659e3591ba916a0a1e91d8a322c76b6ac3b9ddae74554b`）：真实 HTTP/PostgreSQL 复现同一事务领取活跃 EVENT 改写已隔离记录。即时及延迟触发器故障下整批隔离与领取均回滚，未发送。移除故障后首批隔离 64 行，另两条活跃消息在锁住过期队首时均成功。QUERY 同轮领取改写隔离目标也已验证拒绝且无发送或查询。EVENT、QUERY、人工恢复与跨库对账、HTTP 多目标四组回归通过。非签名候选。
