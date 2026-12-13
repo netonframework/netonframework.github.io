@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-21/29/30/35/47、N12-05（`3d25ea2f`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 三目标 EVENT 同时丢失一个非锚点成员及其提交键时，剩余两项拒绝领取、原键查询返回未知、拒绝重提及生成迁移清单，独立消息仍只交付一次。恢复记录后跨库切换、目标重启重提交均保留原调用、三组操作和消息 ID。原生两例、pg_dump/restore、复制、追踪、成本与 PostgreSQL/MinIO 混合续接回归通过。新三目标及以上组用内部 v2 成员键保留数量；历史 v1 全部正文已清除后无法反证原始成员数，不计为该场景通过。
+
 DC-21/29/30/35/47、N12-05（`e838eb51`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 验证双目标 EVENT 的追踪不一致时，两成员均不领取，后续独立事件仍交付一次；组状态、单成员状态、对账与原键查证不误报成功。修复后原键查回原成员。冻结源的追踪、载荷、schema 或派生键漂移阻断 manifest；目标 VERIFIED 后追踪漂移拒绝激活，修复后按原计划激活。pg_dump/pg_restore 的 13 组损坏归档均回滚，部分压缩与 V029 之前归档保留隔离。`durable_dc30_http_fanout.py`（含两项原生测试）、`durable_outbox_backup.py`、`durable_outbox_copy.py`、`durable_keyed_outbox.py`、`durable_outbox_trace.py`、`durable_cost.py`、`durable_result_pool_group.py --mixed-continuations`（含 MinIO）、Durable 原生和数据库必测报告通过。组内一致性检查不等于从原摘要还原任意多目标名单，尚无三目标丢失单成员后的完整性证据。
 
 DC-17/18/21/30/45/54、N12-05（`26f869b4`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 验证 V079 外键绑定错列时拒写、原键仍可查，修复后可用原键写入；pg_dump/pg_restore 的 10 组错误外键和残缺结构均回滚，正常 V079 与旧配置恢复保持隔离。普通与共享容量模式下 INSERT 跨接收截止不留新键或业务写入；多目标写入对单成员重放额度、业务回调改写追踪均整组回滚，按原键恢复，跨库与重启只补缺失回执。`durable_cost.py`、`durable_keyed_outbox.py`、`durable_outbox_backup.py`、`durable_outbox_continuation.py` 及其迁移恢复、`durable_outbox_trace.py`、`durable_dc30_http_fanout.py`（含 Saga 两项原生测试）、`durable_result_pool_group.py --mixed-continuations`（含 MinIO）、Durable 原生及数据库必测报告通过。前版 `11d5d10a` 的 PostgreSQL、发布依赖基线及 Durable 分组已通过，Linux x64/ARM64 传输作业遇 Central 429；不代替同候选跨平台与发布级 A/B。
