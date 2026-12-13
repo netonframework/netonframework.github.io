@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-33/51（`1433fe4d`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、三套真实 MinIO）：`--regroup-mixed` 两跳后逐个验证第三库 owner 与 GET 租约分别阻止回收，解绑后在途读取返回 `UNKNOWN`，租约释放后仅删除第三库副本，中间库原对象仍在。重启重放激活返回原回执，无新对象请求、无引用复活，激活、批次与绑定审计逐行一致。完整联合用例通过，新增 CI 必检标记；未计入跨平台候选。
+
 DC-18/21/33/38/39/40/41/51（`36122696`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、三套真实 MinIO）：`--regroup-mixed` 连续两跳同组迁移串行 Saga、带预留 Outbox、整池 RESULT 与完整混合载荷。中间库在途 GET 阻止排空，新读拒绝，释放后按原计划继续；丢失准备和激活响应后重启，第三库按原批次键核对 owner、摘要和内容。旧库拒读，恢复备份不获权威，管理回执仍可查，补偿与预留兑换各一次；两条原 trace 关联四个新网络 span。原生 Durable/Saga 测试与独立 mixed 用例通过。只覆盖前一跳绑定完整的库存，不代表统一候选。
 
 DC-18/21/39/40/41/51（`a3737da6`，macOS ARM64 原生 Neton HTTP、独立 PostgreSQL、真实 MinIO）：V072 在保留 V056 物理写入代次保护的同时绑定前次激活回执。`durable_result_pool_group.py --regroup-continuations` 已验带已兑换和未兑换预留的 Outbox、共享 RESULT 池和活跃串行 Saga 两次跨库切换。错误前驱不能排空，原键和回执保持，满额拒绝普通写，第三库重复兑换仅一次效果；中间库缺出站预留的备份整体回滚，完整恢复仍隔离。并发实测遇到中间库退役 BUSY 后，改为显式共享锁下断言 503、无回执和占用不变，释放后原计划一次提交，复查同一回执；独立与同组路径均通过。`--mixed-continuations` 已验混合对象、满额预留、RESULT 池、Saga 同组单跳切换及回收。未验外部对象连续两跳或统一签名候选。
