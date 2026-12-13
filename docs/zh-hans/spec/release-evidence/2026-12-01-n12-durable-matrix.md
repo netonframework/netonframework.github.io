@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/21/26/30/39/41/51、N12-05（`53a7de2b`，macOS ARM64 debug，SHA-256 `3b173455454d2ceea7e10f0bb12f10238a836e59f004378f69aa716c8707ad9f`）：旧版 EVENT、QUERY、RESULT 都能在 ACK 更新期间越过原租约后错误确认。真实 PostgreSQL 的 AFTER UPDATE 屏障和非事务序列见证后，新版均回滚并按原信封、原回执接管，业务只执行一次。另复现空 RESULT 扫描占用 V057 接收锁，现先判定有到期工作再取锁，锁内复核不变。`durable_outbox_dispatch.py`、`durable_query_command.py`、`durable_result_outbox.py`、`durable_result_pool.py`、`durable_result_pool_group.py --reclaim-middle` 和原生测试通过，含真实 HTTP、独立 PostgreSQL 和 MinIO，两跳迁移保留预留、原键、审计，两条原始追踪和四个发送 span 对应。上一提交的 Linux x64 transport 子任务遇 Maven Central 429，非统一候选。
+
 DC-21/23/26/30/39/41/49（`e099dba2`，macOS ARM64 debug，SHA-256 `4bd82b5816e5d01530d4d0889ae0d08d6217444111342189d430756ad06f5216`）：真实 Neton HTTP 与独立 PostgreSQL。旧版 AFTER INSERT 改写失败原因后仍 ACK 原 RESULT；`durable_dc30_sender_results.py` 验证改写终态或冲突摘要返回 503 UNKNOWN 且无残留。非事务序列见证截止前已插入，触发器等待跨过排空期限后回滚，重复排空不延长截止，切换后按原键结算、业务一次。`durable_query_command.py`、`durable_callback_fanout.py` 含备份隔离及追踪、Durable 原生测试及 `durable_cost.py` 含 MinIO 本机通过。DC-45 Linux 工作流 49052651576、49052932172 的 Durable HTTP 子任务分别在普通写和状态组断连，已加诊断，未降并发、未增加重试；Linux 未通过，非统一候选。
 
 DC-31/36/39/50/54（`be52154f`，macOS ARM64 debug，SHA-256 `480d07d19da9eea4c16852b20d62f27625a8457b827ad8cd5bd41b17697fbff6`）：真实 Neton HTTP、独立 PostgreSQL。旧版首次取消在审计被替换为 CONFLICT 后仍返回 200 APPLIED；修复后 `durable_control.py` 验证单独改审计、同时改写命令与审计、COMMIT 时触发 V077 拒绝均返回 503 UNKNOWN，无残留决定或计时器变更；原键重试一次提交，重放不再更新 owner。`durable_outbox_evidence.py` 验证 V078 拒绝错误恢复原因后原隔离状态、尝试额度和冲突证据不变，无残留审计；两种迟到回执顺序、8,192 条记录迁移丢最终响应及激活后原审计查回通过。Durable 原生测试、数据库编译 ABI 和 API/ABI 策略检查通过。非统一候选。
@@ -142,7 +144,7 @@ DC-18（`127ccba6`，macOS 原生 Neton HTTP + PostgreSQL）：实测修复前�
 | DC-02 | 本机通过 | 自动 Neton HTTP relay 已验接收提交后发送进程被杀、错配回执不确认；另在发送进程存活时由代理在接收提交后直接断开，同一进程重试原信封并拿到匹配回执，业务只生效一次。 |
 | DC-03 | 本机通过 | 并发重复、提交后回执丢失、订阅者隔离与重启。 |
 | DC-04 | 本机通过 | 两个独立鉴权的 Neton 进程共享 PostgreSQL，以相同消息键和调用键并发接收：不同租户各自落一次业务及独立原回执和别名回执，重启后仍可查；错凭据、跨租户信封和同键异输入均拒绝。过期后只返回已提交原回执，未见过期键不执行。 |
-| DC-05 | 部分 | 两个真实 Neton Outbox worker 验证旧回执不能改写新租约，接收方只生效一次。RESULT 结算和 QUERY 命令交接已验等待行锁跨租约到期，旧 ACK 不确认，新尝试只重投原信封。QUERY 已验超时后重投、取消保留原租约且到期后重启接管，原回执与 trace 不变。排空截止后拒绝旧 worker；读取进程强杀后仅回收过期 reader。已验 Async Inbox 处理及 RESULT 入事务后取消、共享预留与后台回传停机恢复。其他入口的停机竞争仍待验。 |
+| DC-05 | 部分 | 两个真实 Neton Outbox worker 验证旧回执不能改写新租约，接收方只生效一次。RESULT 结算和 QUERY 命令交接已验等待行锁跨租约到期，旧 ACK 不确认，新尝试只重投原信封。QUERY 已验超时后重投、取消保留原租约且到期后重启接管，原回执与 trace 不变。排空截止后拒绝旧 worker；读取进程强杀后仅回收过期 reader。已验 Async Inbox 处理及 RESULT 入事务后取消、共享预留与后台回传停机恢复。EVENT、QUERY、RESULT 在结算 UPDATE 内跨过原租约均回滚，接管沿用原回执。其他入口的停机竞争仍待验。 |
 | DC-06 | 本机通过 | 三个真实 Neton 服务和独立 PostgreSQL：库存占用、支付成功分别在提交后丢失回执，协调器保持原状态且未确认。进程重启后用原键查得匹配的权威结果；同一信封重投返回原回执，库存与支付各只生效一次。保留原有支付拒绝后的补偿验收。 |
 | DC-07 | 本机通过 | 补偿失败回滚、结果丢失、重启与耗尽转人工并保留审计。 |
 | DC-08 | 本机通过 | Checkout 验证取消后迟到的库存占用只由匹配的权威结果触发释放。通用串行 Saga 验证扣款已提交但响应丢失时取消；自动 worker 只按原键查证。退款已提交后强杀协调器，重启只查原退款，随后只释放一次库存；取消原回执可查，迟到扣款结果不改终态。 |
