@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/23（`46cfe15a`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_result_outbox.py` 定向验证截止已过和共享池尝试耗尽两条清理路径。分别注入跳过更新、误写 CONFIRMED、篡改 wire，均告警并回滚原行；移除故障后重启只进入 NEEDS_ATTENTION，未再次发送，原业务仅一次。V057/V075 单名额池在故障和恢复后均保留原回执占用。另验客户端与 worker 超时的八次上限、租约中迟到证明、跨库审计接续。共享池清理用例预置第八次尝试，未将其计作八次真实发送。
+
 DC-18/21/23/39/41/49/51（`eb6a36fb`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `serial_saga_runtime.py` 验证通道错写、租约延长回滚，投递前许可被替换不发请求，业务提交后替换许可则旧 ACK 不结算也不释放新许可，重启按原键查询。三进程持续饱和 60 秒完成 78 个补偿流程，每步仅一次业务效果；排空后迟到 RESULT 六种场景均仅推进一次。15 项原生测试及独立磁盘耗尽恢复通过。`durable_payload_joint_drain.py --with-saga` 联合 MinIO 验证业务表、Inbox、Outbox、载荷与计时器回执共同约束激活，重启后旧库拒写，原键和依赖审计保留，载荷 owner 可解除绑定。未替代跨平台和发布级性能验收。
 
 DC-18/21/30/31/39/50（`d46c1e20`，macOS ARM64，非统一候选）：真实 Neton HTTP + 独立 PostgreSQL `durable_outbox_evidence.py` 验证人工重投被跳过、预算或调度时间错写、审计写入后载荷漂移均返回 503，投递整行回滚且不留命令键或审计。原键重试、迟到证明两种顺序、满额最后一个恢复名额及 8192 条跨库接续通过。`durable_dc30_http_fanout.py` 验证三目标缺员不准入、修复后只改变指定成员，重放沿用原审计；`durable_outbox_backup.py` 旧版与 V079 隔离通过。`durable_disk_full.py` 定向 `run_event_recovery` 实测管理审计表 53100，HTTP 503 并告警，释放空间重启后原消息仅一次交接、一次业务效果。未替代其他管理入口和统一候选验收。
