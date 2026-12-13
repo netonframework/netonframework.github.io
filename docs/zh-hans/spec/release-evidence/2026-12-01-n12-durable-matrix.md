@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-12/28/30/35/39/50（`602dab38`，macOS ARM64，非统一候选）：Outbox 清理在选取和更新时均核验分组。真实 PostgreSQL 原生用例验证修改保留期未同步摘要时清理 0 条；匹配的过期组先清理 1 条，剩余正文漂移时保留，恢复后仅清理最后 1 条。真实 Neton HTTP 三目标切换、后台清理失败重试、回执与人工恢复两种顺序、末个恢复槽、8192 条迁移丢失末次响应及激活后原审计查询均通过。
+
 DC-21/29/30/35/47、N12-05（`3d25ea2f`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 三目标 EVENT 同时丢失一个非锚点成员及其提交键时，剩余两项拒绝领取、原键查询返回未知、拒绝重提及生成迁移清单，独立消息仍只交付一次。恢复记录后跨库切换、目标重启重提交均保留原调用、三组操作和消息 ID。原生两例、pg_dump/restore、复制、追踪、成本与 PostgreSQL/MinIO 混合续接回归通过。新三目标及以上组用内部 v2 成员键保留数量；历史 v1 全部正文已清除后无法反证原始成员数，不计为该场景通过。
 
 DC-21/29/30/35/47、N12-05（`e838eb51`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 验证双目标 EVENT 的追踪不一致时，两成员均不领取，后续独立事件仍交付一次；组状态、单成员状态、对账与原键查证不误报成功。修复后原键查回原成员。冻结源的追踪、载荷、schema 或派生键漂移阻断 manifest；目标 VERIFIED 后追踪漂移拒绝激活，修复后按原计划激活。pg_dump/pg_restore 的 13 组损坏归档均回滚，部分压缩与 V029 之前归档保留隔离。`durable_dc30_http_fanout.py`（含两项原生测试）、`durable_outbox_backup.py`、`durable_outbox_copy.py`、`durable_keyed_outbox.py`、`durable_outbox_trace.py`、`durable_cost.py`、`durable_result_pool_group.py --mixed-continuations`（含 MinIO）、Durable 原生和数据库必测报告通过。组内一致性检查不等于从原摘要还原任意多目标名单，尚无三目标丢失单成员后的完整性证据。
