@@ -17,9 +17,17 @@
 
 ## TODO 与验收
 
-- [ ] MSG-01 P0 验证 ServiceContext 隔代更新、旧任务退出和应用依赖复用。
-- [ ] MSG-02 P0 验证 KSP 自动注入、依赖顺序、循环和生命周期错误。
-- [ ] MSG-03 P0 验证中间件顺序、认证短路、取消、异常、超载和许可回收。
-- [ ] MSG-04 P0 自定义 TCP 协议验证半包、粘包、非法长度、会话隔离、Worker 处理和 Reactor 回写。
-- [ ] MSG-05 P1 HTTP 与 TCP 共用 Logic 和缓存，验证跨入口可见性和退出后端口释放。
-- [ ] MSG-06 P1 记录并发连接、背压、延迟分位数和进程内存，区分本机样本与生产容量。
+- [x] MSG-01 P0 验证 ServiceContext 隔代更新、旧任务退出和应用依赖复用。
+- [x] MSG-02 P0 验证 KSP 自动注入、依赖顺序、循环和生命周期错误。
+- [x] MSG-03 P0 验证中间件顺序、认证短路、取消、异常、超载和许可回收。
+- [x] MSG-04 P0 自定义 TCP 协议验证半包、粘包、非法长度、会话隔离、Worker 处理和 Reactor 回写。
+- [x] MSG-05 P1 HTTP 与 TCP 共用 Logic 和缓存，验证跨入口可见性和退出后端口释放。
+- [x] MSG-06 P1 记录并发连接、背压、延迟分位数和进程内存，区分本机样本与生产容量。
+
+## 本机验收记录 · 2026-12-13
+
+[框架实现 d0494577](https://github.com/netonframework/neton/commit/d0494577f6e44d8fe777bbf8fb02404765042b17) 对应的修改在 macOS ARM64、Kotlin/Native 2.4.21、Gradle 9.7.1 下验证。使用离线依赖与 `-Pnetonstream.local=false`，IO 使用 com.netonstream:io:0.4.1。验证后变基合入独立的 Saga 提交，受测文件未变。
+
+- MSG-01～03 覆盖 ServiceContractTest、ServiceProcessorTest 和 MessagePipelineTest。Core Native 108 项、HTTP Native 346 项、KSP 80 项通过，Core 和 KSP 的 ABI 检查通过。service-basic 执行成功。
+- MSG-04～05 按 [混合示例说明](https://github.com/netonframework/neton/tree/d0494577f6e44d8fe777bbf8fb02404765042b17/examples/service-http-tcp) 运行回环脚本。两个 Reactor 顺序处理各自连接，TCP 写入后 HTTP 读取同一内存值。半帧等待中发送 SIGTERM，进程正常退出，两个端口均能重新绑定。原始 service-tcp 的二进制回显和端口冲突测试通过。
+- MSG-06 在 Debug 可执行文件上将管道限制为 2 个在途、1 个排队。48 条连接各读 50 次，2347 次成功、53 次 BUSY，成功请求 p50 1.714 ms、p99 5.009 ms。并发前后 RSS 为 21312 和 25776 KiB。压力解除后新连接读写正常。单次本机采样仅供复现，未验证持续负载、生产容量、真实身份认证、Redis 或其他平台。
