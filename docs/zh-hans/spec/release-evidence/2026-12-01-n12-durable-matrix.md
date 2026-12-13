@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/21/23/30/39/40/41、N12-05（`6afb571e`，macOS ARM64，非统一候选）：真实 Neton HTTP 与独立 PostgreSQL 验证 QUERY 发送领取改写追踪、轮询领取替换回执均回滚，故障阶段不发对应请求，恢复后原回执完成、仅一次发送和入账；RESULT 丢 ACK 后再领取改写尝试次数或追踪均回滚，无新增发送，原名额仍占用，恢复后按原报文确认。三库连续迁移初跑退役遇到 503 BUSY，改用既有屏障确定性等待旧进程两路扫描，保留同一进程切换前后拒写和退役 200 断言。最终 Durable 原生测试及 `durable_query_command.py`、`durable_result_outbox.py`、`durable_result_pool.py`、`durable_result_pool_move.py` 全部通过，含备份隔离、审计接续及容量恢复。上一提交 `1fc5727f` Backend CI 49073880150 的 Linux Durable 主任务和五分组通过，不代表完整 CI 或本次候选通过。
+
 DC-05/11/18/21/30/39/50、N12-05（`1fc5727f`，macOS ARM64，非统一候选）：真实 Neton HTTP 与独立 PostgreSQL 验证 EVENT 领取前后触发器改写载荷或追踪时事务回滚，仍为 READY、零尝试、无网络投递。交接清空追踪、替换载荷、增大重投额度及把待重试改为隔离均回滚；重启按原信封和追踪根仅生效一次。最终构建通过 Durable 原生测试、`durable_outbox_trace.py`、`durable_outbox_dispatch.py`、`durable_outbox_evidence.py`、`durable_outbox_backup.py` 和 `durable_dc30_http_fanout.py`，覆盖 60 秒断网及 SQL 时钟偏移、备份隔离、恢复名额和 8192 条跨库迁移审计。新增 PostgreSQL 指纹成本未做发布级 A/B。上一提交 `b10bd697` Backend CI 49071406345 Linux Durable 主任务与五分组通过，不代表整条 CI 通过。
 
 DC-05/18/21/23/39/41、N12-05（`b10bd697`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 复现人工恢复丢审计仍返回 200；修复后遗漏或替换审计均返回 503 UNKNOWN，确认与共享名额释放回滚。自动回传在事务内核对信封字节摘要、期限、作用域、尝试次数、失败原因和 Inbox 追踪；实测信封追加空格、名额已删除后改写次数或追踪均不确认，竞争作用域仍拒绝，重启按原信封只释放一次。最终构建通过 Durable 原生测试、`durable_result_pool.py`、`durable_result_pool_move.py`、普通信封错写及等待/在途/跨库人工恢复，含两跳原审计查证与恢复库隔离。上一提交 `cd9ae80b` Backend CI 49068745677 的 Linux Durable 主任务和五组分片通过，非全流程结论。
