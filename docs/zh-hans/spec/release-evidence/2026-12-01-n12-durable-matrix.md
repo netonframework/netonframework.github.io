@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/31/33/38/39/40/54（`98236e4b`，macOS ARM64 debug `5847094b8200649d63f5b02aef0ead82c850d0249163fea4f08c83d9d977b3b1`，非签名候选）：真实 Neton HTTP、独立 PostgreSQL 与 MinIO。定时器管理命令按原键查回迁移前的决策与 UTC 微秒时间，拒绝旧库、错证明和撤权，非有限时间使首笔决定整体回滚。串行 Saga 人工恢复时审计扰动补偿名额回滚，重启重放仍只有一份名额；Saga 原生 15 项、Inbox 原生 4+1 项通过。Async Inbox 嵌套写入提交前复核 RESULT 预留，超额及提前生成回滚；256 边界别名不重复计费，4096 混合生产者、共享池迁移与审计恢复通过。直传与分片均验证延迟恢复引用阻止删除结案、重启按原证明恢复、一次 DELETE 且新版完好。另复验定时器备份隔离、Outbox 复制；不外推到其他入口及跨平台。
+
 DC-29/35/40/41/54（`d6d2319d`，基线 `152f1a04`，macOS ARM64 debug，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 与 MinIO。`2c4e0bd820e319dcb98cbac5f82bae65b270c82069b1802e93e7bdce561e1374` 验证联合排空、版本切换、恢复审计与 RESULT 迁移（并发触及 PostgreSQL 连接上限后原样单独重跑通过）。旧夹具误要求普通 detach 删除内部迁移 pin；仅修正夹具，`efb4ce5714b51bdc24da7ba17a17d73e1a99d03ce6389165d4d65344ec28962a` 复验六组：拒绝普通解绑、注入丢 pin 不读对象、恢复后摘要隔离；owner 交接与排空；Inbox 分组中断按原证明接续；Saga 同事务启动、业务启动后再迁移；Outbox 多目标与 QUERY/EVENT 同事务回滚、原键撤权复核。未覆盖所有存储入口，维持部分。
 
 DC-05/12/14/17/21/26/28/30/33/38/39/41/49/51（`152f1a04`，基线 `53480d02`，macOS ARM64 debug `59b90be49a09e65a997f225604e23a380c3048bcd4a5d2562a552f6f69023838`，非统一候选）：同构建 17 组通过，真实 Neton HTTP、独立 PostgreSQL 与 MinIO。`durable_async_inbox`（含 4 项 Native）和 rejection 验证锁等待、停机、缩短租约及终态写入期间变更不误确认，原回执重启仅一次生效；串行 Saga worker-fencing、recovery-proof、15 项 Native 验证扣款后取消、查询 404、迟到成功只发起一次退款意图及延迟结算跨排空截止。RESULT pending/leased、迁移 proof 和 joint-drain with Saga 验证证据与 owner 接续。普通载荷、drain、直传及分片版本验证取消续租、同 token 复用、延迟失权和回收前恢复引用不删除。`durable_dc30_http_fanout`（含 2 项 Native）、Outbox `expired_delivery_window`、keyed、backup 验证压缩被跳过或回执延迟改写时整批回滚，锁住一个目标时另一目标先压缩，解锁后补齐且不重发。不代表其余去重身份或签名候选已验。
