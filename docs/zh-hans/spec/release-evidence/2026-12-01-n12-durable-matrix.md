@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/11/18/21/23/26/39/41/45/49/51、N12-05（`71f8c02d`，macOS ARM64 debug，SHA-256 `c43d00f42b0ccb68a4c98b40fff0ee0346b33f9a2838a7fff7b99384f5a3fd20`）：旧版 PostgreSQL 触发器内越过排空或租约截止仍生成后继，过期 RESULT 也能隔离坏信封。修复后真实 Neton HTTP、独立 PostgreSQL 的 `serial_saga_runtime.py` 五种 settlement_lock 和 backup 通过：过期推进及后继额度回滚，原令牌释放，原计划切库、原键和回执接续，reserve 仅一次。`durable_result_outbox.py` 全脚本通过，坏信封由第三次领取隔离，仅一次告警；`durable_result_pool_group.py --reclaim-middle` 两跳 MinIO 回收、恢复隔离、预留、原审计和投递追踪通过。`durable_cost.py` 本机六组各 128 次并发 16 及热点读者通过；上版 `53a7de2b` Linux Backend CI 49056095777 的 DC-45 status 请求 78 断管，进程未退出，未定位根因，新增驱动及连接错误计数待 Linux 复核。不替代统一签名候选或发布级 A/B。
+
 DC-05/18/21/26/30/39/41/51、N12-05（`53a7de2b`，macOS ARM64 debug，SHA-256 `3b173455454d2ceea7e10f0bb12f10238a836e59f004378f69aa716c8707ad9f`）：旧版 EVENT、QUERY、RESULT 都能在 ACK 更新期间越过原租约后错误确认。真实 PostgreSQL 的 AFTER UPDATE 屏障和非事务序列见证后，新版均回滚并按原信封、原回执接管，业务只执行一次。另复现空 RESULT 扫描占用 V057 接收锁，现先判定有到期工作再取锁，锁内复核不变。`durable_outbox_dispatch.py`、`durable_query_command.py`、`durable_result_outbox.py`、`durable_result_pool.py`、`durable_result_pool_group.py --reclaim-middle` 和原生测试通过，含真实 HTTP、独立 PostgreSQL 和 MinIO，两跳迁移保留预留、原键、审计，两条原始追踪和四个发送 span 对应。上一提交的 Linux x64 transport 子任务遇 Maven Central 429，非统一候选。
 
 DC-21/23/26/30/39/41/49（`e099dba2`，macOS ARM64 debug，SHA-256 `4bd82b5816e5d01530d4d0889ae0d08d6217444111342189d430756ad06f5216`）：真实 Neton HTTP 与独立 PostgreSQL。旧版 AFTER INSERT 改写失败原因后仍 ACK 原 RESULT；`durable_dc30_sender_results.py` 验证改写终态或冲突摘要返回 503 UNKNOWN 且无残留。非事务序列见证截止前已插入，触发器等待跨过排空期限后回滚，重复排空不延长截止，切换后按原键结算、业务一次。`durable_query_command.py`、`durable_callback_fanout.py` 含备份隔离及追踪、Durable 原生测试及 `durable_cost.py` 含 MinIO 本机通过。DC-45 Linux 工作流 49052651576、49052932172 的 Durable HTTP 子任务分别在普通写和状态组断连，已加诊断，未降并发、未增加重试；Linux 未通过，非统一候选。
@@ -188,7 +190,7 @@ DC-18（`127ccba6`，macOS 原生 Neton HTTP + PostgreSQL）：实测修复前�
 | DC-46 | 本机通过 | 已获共享 gate 的旧批次跨期限仍能提交，接管尝试有界拒绝；接管成功后旧 token 重启仍不能写，新控制者能查原回执。 |
 | DC-47 | 部分 | 已实测新批次使旧核验失效、并发激活拒绝和旧控制者不能重核。通用串行 Saga 的迟到结果已按 writer 代次检查，退休源不能接受，激活目标只接受原身份的证据；Outbox 恢复决策与额度在清单和导入时核对，核验后漂移不能激活；其余迁移入口和统一候选仍待验。 |
 | DC-48 | 本机通过 | 两个控制者经真实 Neton HTTP 竞争三套 PostgreSQL 库，只有原计划绑定的目标能打开，另一预留目标拒绝；激活提交后丢回执、重启且控制权过期时仍能按原计划查回，源库不能重开。前置条件是资源已冻结。 |
-| DC-49 | 部分 | 目标批次已验独占有界拒绝和禁止升级；通用串行 Saga 的冻结遇持续共享锁返回可重试忙碌，不改阶段、原期限或预留，释放后按原计划继续。Checkout 和通用串行 Saga 均已验排空截止后的 RESULT 证据接续；后者旧端只持久记录、不推进，激活目标本地消费且不重发。已验通用串行 Saga 在途回执等待检查点或意图锁跨截止后被拒绝推进，截止前仍能保存有效结果。不代表所有迁移入口或统一候选通过。 |
+| DC-49 | 部分 | 目标批次已验独占有界拒绝和禁止升级；通用串行 Saga 的冻结遇持续共享锁返回可重试忙碌，不改阶段、原期限或预留，释放后按原计划继续。Checkout 和通用串行 Saga 均已验排空截止后的 RESULT 证据接续；后者旧端只持久记录、不推进，激活目标本地消费且不重发。已验通用串行 Saga 在途回执等待检查点、意图锁或在写入中跨排空或租约截止后被拒绝推进，截止前仍能保存有效结果。不代表所有迁移入口或统一候选通过。 |
 | DC-50 | 本机通过 | 目标库批次数据、固定回执、游标与 manifest 版本原子提交；同 token 并发、提交前强杀、提交后响应丢失、异摘要冲突，以及旧核验无法激活均已验证。跨库目标唯一绑定和生产激活属于独立门槛。 |
 | DC-51 | 部分 | 两套 PostgreSQL 与两套真实 MinIO 验证过期控制者不能提交、未绑定的复制对象可回收。管理型源的目标 owner 原子发布、撤权与回收已通过。专用闭合外部源已验证冻结库存复核、独立存储隔离、直传和分片在同一计划发布及重启按原键恢复。该 profile 已与第二个 PostgreSQL 资源共享真实组屏障，组成员不可替换、任一所需证明缺失不激活。已验证活跃串行 Saga 的协调器在同组的闭合载荷和带预留的真实 Outbox 激活后最后开放，并审计同组原回执。V062–V064 已验版本化直传与分片的冻结后精确复制，以及与 Outbox 续接和活跃 Saga 的同组切换。混合管理型和版本化载荷已实测组切换后读中撤权、目标独立回收和审计重放；V073 已验直传、分片和管理型对象转为独立不可变键后连续两跳，旧库停止读取，原批次键、owner、内容和审计接续；统一候选仍待验。 |
 | DC-52 | 本机通过 | 原目标按同一计划查回原激活回执。同名新库登记新 incarnation/epoch 并核验 manifest 后，旧退休凭据仍不能激活新库；新库保持 FROZEN，无激活回执或写入开放。 |
