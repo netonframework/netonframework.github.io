@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-21/33/38/41（`f03c6fe1`、`40aa367b`，macOS ARM64，非统一候选）：V082 对 owner 绑定的直传关闭、校验和精确删除探测，在独立确认执行器排空后按原租户、owner、上传摘要、探测令牌与删除尝试解除并同事务审计。真实 Neton HTTP、PostgreSQL、MinIO 验证清理失败回滚、错误身份或排空锁竞争拒绝、漏审计回滚、重复解除无效；pg_dump/pg_restore 的隔离库保留原审计但不能解除探测，原库重新查证后只删除原版本一次。`durable_payload_version.py`、`durable_payload_delete_recovery.py`、`durable_external_payload_migration.py`、原生数据库必测报告及 42 项 CI 脚本测试通过。独立排空证据仍由部署方提供。上一版 `a8ed2651` CI 49084114780 Linux Durable 主任务和五组通过，参考构建和 PostgreSQL 作业在解析依赖时遇 Maven Central 429；已分离两作业 Gradle 缓存键，未改源或门槛，待远端复验。
+
 DC-21/33/38/41/51/54（`a8ed2651`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO 注入探测记录删除失败，确认完成查证保留 COMPLETING、过期 Part 保留原尝试和空证明且未发送 Abort；V081 无独立证据或 nonce 不匹配不能解除，精确解除后按原版本恢复，Complete 和 Abort 不重复。以 PostgreSQL 事务 ID 验证直传关闭、直传与分片暂存、精确删除结算与探测清理同事务。V081 仅适用于版本化分片，不替代生产侧排空证明。原生 Durable 测试和 `durable_multipart_version.py`、`durable_multipart_part_recovery.py`、`durable_multipart_lifecycle.py`、`durable_payload_version.py`、`durable_payload_delete_recovery.py`、`durable_payload_drain.py`、`durable_external_payload_migration.py` 通过。上一版 CI 49082436641 Linux x64 及 Windows 传输已通过，在线依赖基线及 Linux 参考构建遇 Maven Central 429，GitHub 拒绝手动重跑；不计整体通过。
 
 DC-21/33/38/41/49/51（`0a903ddf`，macOS ARM64，非统一候选）：V065 分片生命周期恢复把静止证明、状态迁移与探测记录删除合并提交。真实 Neton HTTP、独立 PostgreSQL 16.9 和 MinIO 注入拒绝删除，验证 ABORTING 保留、无错误回执，重启不重复 Abort。V080 仅允许依据独立提供的原探测排空证据解除匹配阻塞，错误租户、错误令牌、缺证明、恢复隔离与重复解除均拒绝；解除后仍须后台核对原上传确实不存在。原生 Durable 测试及完整 `run-durable-object-contracts.sh` 通过，含 Saga 六种迟到 RESULT 时序、备份隔离、混合载荷、预留容量和多跳回收。上一版 `65f65618` CI 49078940523 Linux objects 停在 ABORTING，未留数据库快照，不能断言唯一原因；Linux x64 传输解析依赖六次遭 Maven Central 429。新提交仍需远端复验。
