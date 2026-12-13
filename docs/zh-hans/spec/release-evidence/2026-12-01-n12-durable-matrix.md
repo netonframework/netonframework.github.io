@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/39/40/41（`e2c64295`，macOS ARM64 debug `b2694206f7a63965c254c1218b5167c4676aef9fee3781c22b058115e247838c`）：真实 Neton HTTP 与独立 PostgreSQL，三条 RESULT 同时到期、逆序插入。基线 `6e5ea7d2` 在前两条领取被抑制时三条均停在 PENDING、零尝试。新版分别实测抑制 UPDATE、立即异常、延迟约束触发器异常：前两条回滚且不消耗尝试，第三条先确认，解除故障后同一 worker 各投递一次。另通过共享池、4096 条混合生产、领取及隔离漂移、迟到证明、两跳整池迁移与恢复审计回归。仅本机，领取新增一次事务内 SQL 往返，发布级性能与跨平台统一候选待验。
+
 DC-14/18/26/54（`6e5ea7d2`，基线 `28f77095`，macOS ARM64 debug `1ad259025d1e0ec8969d1733660431382a557722cc9afa9790edd312c7925947`）：真实 Neton HTTP、独立 PostgreSQL，同接收时间逆序插入三条消息。旧版 10 秒内第三条未完成。新版分别阻断前两条的授权写入、终态更新，前两条保持 RECEIVED，第三条先完成；解除故障后原 worker 完成三条，业务与 RESULT 意图均无重复。异步 Inbox（含 Native）、Inbox 迁移、RESULT 证明、CALLBACK 扇出与 QUERY 调度公平性回归通过。仅本机，未替代统一签名候选和跨平台性能验收。
 
 DC-05/18/21/30/39（`28f77095`，macOS ARM64 debug SHA-256 `4cdb30b8839c59dbc82f036f21cc1eb219f285771720815c5c673fa5624ba47c`）：真实 Neton HTTP、独立 PostgreSQL。用行锁和非事务序列确认新发送领取先被持续抑制，旧版 `d494461c` 已交接命令一直无终态；新版单协程分别退避，新命令仍无法领取时原命令已按原回执结算，继承 trace、新建 span，解除故障后同一 worker 完成新命令，两笔各生效一次。完整 durable_query_command、durable_callback_fanout、Saga 补偿查询预留及三进程持续竞争 60 秒（78 个补偿流程、名额归零）通过。未替代统一候选和跨平台性能验证。
