@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/21/39/40/41/42/51（`2f8b87fc`，macOS ARM64 debug，SHA-256 `03f6462ac157724741dd81b08724314fce3d0edc4cd9c8cb71141d8df82d4dc7`）：真实 Neton HTTP、独立 PostgreSQL、MinIO。`durable_outbox_backup.py` 旧模式与 V079 均通过，名额表、登记触发器、双向外键或空闲/已占名额损坏均回滚，恢复代不重投。`durable_result_pool_group.py --reclaim-middle` 通过：两跳原计划恢复、中间库后继及名额封存，V055 预留兑换前后中间库 4、最终库 5 个名额，子效果一次，原回执、审计、部分回收后剩余对象迁移和两条追踪根四次发送均核对。仅本机关键路径，非统一候选。
+
 DC-45（`e380bad3`，macOS ARM64 debug）：HTTP/1 断连观察取消后关闭早于读操作退出，确定性用例复现，Linux 适配器延后关闭已取消的读，主动停机仍可唤醒活跃读者。345 项 HTTP 测试通过，含包装流 128 次 TCP 与真实 Neton 16 并发共 256 次短连接；本机 `durable_cost.py` 九组各 128 次并发 16、最后一席和热点读者通过。上版 Linux 49057987584 构建前 Maven 429，未执行 DC-45；本次仅对齐构建前 429 重试上限，5 项 CI 脚本测试通过。Linux 重置根因与修复效果待实测，非统一候选。
 
 DC-18/21/29/41/45/54（`397aed0d`，macOS ARM64 debug，SHA-256 `1881af048ea677c965ab44b359eb70c08d7f57e4266f6f0671f1dcbd69ee6191`）：V079 普通 EVENT 共享 writer 行，4096 个提交键以双向外键约束本库名额，复合写与 V055 保留独占保护。真实 Neton HTTP 与 PostgreSQL 两进程屏障通过同键同回执、异参冲突、最后一席、批量部分回滚、停用登记触发器不误提交、退休等待后拒绝。`durable_keyed_outbox.py`、`durable_outbox_copy.py`、`durable_outbox_continuation.py` 通过，含新旧库模式切换、恢复隔离和预留。`durable_cost.py` 保留原六组及 MinIO，加测共享三组，每组 128 次并发 16；共享 batch-join 128 次 gate、2688 次 SQL，WAL 1542523 字节，不宣称发布性能达标。上版 `41d0b970` Linux 49057285920 在 no-schema 请求 48 连接重置（进程存活，4 个 io_uring 描述符，connectionFaults=0），根因未定。
