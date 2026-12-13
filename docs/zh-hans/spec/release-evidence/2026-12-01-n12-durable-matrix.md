@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/14/29/30/35/41（`0343ed9a`，基线 `b3a25884`，macOS ARM64 debug `f6ae0c3d37defcb986e8da721bcb0abbee597f221b75ffda234fa2a2f043a4d0`）：同一二进制 9 组本机验证通过。真实 Neton HTTP 与独立 PostgreSQL 锁屏障复现基线成员状态借用后续修复误报 Found；事务桥统一本地与迁移后读取，成员状态、原键及发送计划查询各自使用单条 SQL 观察，快照后修复仍返回未知，下次查询找回原操作。异步 Inbox 业务 SQL 改写领取凭据、随后终态写入失败均回滚，同一 worker 最终只提交一次。另验 QUERY、CALLBACK 备份隔离、预留接续、切库重启及 Saga 联合排空（含 MinIO、业务表、计时器和 Inbox/Outbox）。基线 Backend CI 49165573886 的 Linux durable-http-contracts 通过，非整套 CI 通过；未替代统一签名候选与发布级性能验收。
+
 DC-17/18/29/41/54（`b3a25884`，基线 `c28890f3`，macOS ARM64 debug `607caada359ceb9fc22cd64b0bae2a5a3b077a276d2afbfdfebfde005f3e758d`）：12 组本机验证通过，含真实 Neton HTTP、独立 PostgreSQL、MinIO、Saga Native 17 例。基线本地和切库后替换 EVENT 正文，查键未知但原请求重放误回 200；修复后重提和 JOIN 均拒绝，业务不提交，修复正文后原键找回同一操作。通用恢复队列及串行 Saga 首次绑定复核实际容量，改写和拦截写入时即使调用方捕获拒绝仍回滚；Checkout 原键重试通过。三进程持续负载完成 78 个补偿流程，每步一次。另验混合资源三写端 RESULT、Outbox 接续和满载保留。基线 Linux Durable CI 49164766586 在 mixed_deadlines 启动失败，本机复现视图不满足启动校验，现先按真实表启动再注入延迟，两个批次截止回滚断言通过。Linux 重跑及统一候选仍待验。
 
 DC-18/21/29/39/40/41/51（`c28890f3`，基线 `ff0a1f00`，macOS ARM64 debug `72fb5bd85b248506f73107d333c7204b4cf1700712fcfe59ed17327dbfd61b30`）：9 组本机验证通过，含 Native 15 例、真实 Neton HTTP、独立 PostgreSQL、pg_dump/pg_restore 和 MinIO。基线删除业务表外键而保留数据时错误返回 200 WAITING；修复后缺失或未验证的外键、UNLOGGED 表使原键和缺失键均不能返回确定状态，审计、派发、重放和迟到结果受阻，流量与预留不变，修复后原键可查。恢复隔离拒绝非规范业务表清单及父子表损坏，失败保留原计划、两张业务表、名额和切换回执。旧备份不降低代次，恢复库不派发。单表及双表两跳、联合排空、混合载荷与 Outbox 接续、三写端 RESULT 保留原回执与预留且只兑现一次。基线 Linux Durable CI 49164221875 在下载依赖时遇 429；未计入统一候选或发布级验收。
