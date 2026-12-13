@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/21/30/39（`28f77095`，macOS ARM64 debug SHA-256 `4cdb30b8839c59dbc82f036f21cc1eb219f285771720815c5c673fa5624ba47c`）：真实 Neton HTTP、独立 PostgreSQL。用行锁和非事务序列确认新发送领取先被持续抑制，旧版 `d494461c` 已交接命令一直无终态；新版单协程分别退避，新命令仍无法领取时原命令已按原回执结算，继承 trace、新建 span，解除故障后同一 worker 完成新命令，两笔各生效一次。完整 durable_query_command、durable_callback_fanout、Saga 补偿查询预留及三进程持续竞争 60 秒（78 个补偿流程、名额归零）通过。未替代统一候选和跨平台性能验证。
+
 DC-05/21/29/35/41/54（`d494461c`，基线 `6f62bbb8`，macOS ARM64 debug SHA-256 `72c0db82f916c2fbd2075b3d213efc58d203839646341f4178f0aeed5e458a1a`）：真实 PostgreSQL 定时器本地及迁移后按原 slot/incarnation/generation 授权读取与有界等待；两次读取间提交 FIRED 或 CANCELLED，重新取证明，撤权不交付。领取后的延迟触发器改写 owner 使整笔回滚，原目标继续一次触发。`durable_timer_migration.py` 含真实 Neton HTTP、备份隔离及中断重启；Inbox 迁移、异步 Inbox、RESULT 审计迁移和 `durable_payload_joint_drain.py --with-saga`（独立 PostgreSQL、MinIO）均通过。仅本机证据，未计入统一候选。
 
 DC-13/27/29/35（`6f62bbb8`，基线 `e775bd70`，macOS ARM64 debug SHA-256 `94fb4aad84665cbb471284aff34e89503fe6e00328160b1c38ad5743180d5af5`）：真实 Neton HTTP 与独立 PostgreSQL，`durable_legacy_outbox.py`、`durable_outbox_status.py`、`durable_outbox_copy.py` 通过。旧事件桥按原事件 ID 在同一快照解析提交与交接；两名等待者看到 READY 后才放行 relay，撤权者未取得结果，另一方返回原交接回执，EVENT/NONE 无业务结果。中断计划、旧代次、替换内容均拒绝；重启后导入键和新键仍可查，无重放。仍限显式单订阅切换。旧提交 `07a722b9` 的 49175556713 仅 Durable HTTP 子任务确认通过，Redis 子任务因 service-basic Gradle 弃用失败，不计为整体验收。
