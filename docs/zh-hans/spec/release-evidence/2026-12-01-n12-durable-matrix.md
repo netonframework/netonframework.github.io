@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/29/45/54、N12-05（`11d5d10a`，macOS ARM64，非统一候选）：普通 EVENT 与预留写入复用落库复核。`durable_keyed_outbox.py` 以真实 HTTP、PostgreSQL 在普通和 V079 两种配置下分别走 submit 与捕获异常的 JOIN，12 组 AFTER 改写载荷、追踪或重放预算均拒绝，业务和键不残留、容量不泄漏，撤销故障后按原键提交与重查仅一条事件。`durable_outbox_continuation.py`、`durable_outbox_trace.py`、混合冻结版本 Saga 与 MinIO 联合迁移、`durable_cost.py`、Durable 原生和数据库必测报告通过。新增落库读的发布级开销仍待同候选 A/B。前版 `e969d393` CI 49089420082 的 Linux Durable 主任务和五组通过；依赖基线和 PostgreSQL 遇 Central 429，本机在线基线遇 TLS EOF。PostgreSQL 专用缓存冷启动时尝试复用 Linux 共享缓存，未改校验来源和门槛，待 CI 复验。
+
 DC-18/21/39/41/50/51、N12-05（`e969d393`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO 联合迁移。V055 与 V079 下父预留及子业务回调 AFTER 触发器改写追踪均拒绝并回滚，按原键重试只生效一次；无追踪父任务不采纳兑现请求的追踪。已兑现子任务的 span 漂移阻断 manifest，追踪丢失阻断 pg_dump/pg_restore 接管并保留原备用库。`durable_outbox_continuation.py`、`durable_outbox_continuation_move.py`（恢复、活跃 Saga、混合冻结版本三种模式）、`durable_outbox_trace.py`、Durable 原生测试和数据库必测报告通过；原计划恢复后审计可查、Saga 最后启用，两次投递尝试仅一份回执和一次业务效果。前版 `40aa367b` 的 Linux Durable 和双端参考构建通过，PostgreSQL 作业依赖解析遇 429，不能算通过。
 
 DC-21/33/38/41（`f03c6fe1`、`40aa367b`，macOS ARM64，非统一候选）：V082 对 owner 绑定的直传关闭、校验和精确删除探测，在独立确认执行器排空后按原租户、owner、上传摘要、探测令牌与删除尝试解除并同事务审计。真实 Neton HTTP、PostgreSQL、MinIO 验证清理失败回滚、错误身份或排空锁竞争拒绝、漏审计回滚、重复解除无效；pg_dump/pg_restore 的隔离库保留原审计但不能解除探测，原库重新查证后只删除原版本一次。`durable_payload_version.py`、`durable_payload_delete_recovery.py`、`durable_external_payload_migration.py`、原生数据库必测报告及 42 项 CI 脚本测试通过。独立排空证据仍由部署方提供。上一版 `a8ed2651` CI 49084114780 Linux Durable 主任务和五组通过，参考构建和 PostgreSQL 作业在解析依赖时遇 Maven Central 429；已分离两作业 Gradle 缓存键，未改源或门槛，待远端复验。
