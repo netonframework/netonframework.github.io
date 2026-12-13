@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+§8.12、DC-14/15/18/21/30/42/45/54（`c4d13afb`，基线 `052bdfdd`，macOS ARM64 debug `6abb3389c47e05ed2954174dc64d3fcd963d2c2eb02d13ff319d9f27ec862599`）：13 组回归及 1 次 Inbox 定向复验通过。PostgreSQL 16.9 主库 fsync、full_page_writes、synchronous_commit 均为 on，未配置同步备库。显式迁移后、接收工作前在每个写库调用 `db.verifyPostgresDurability()`，记录返回的提交模式和同步备库配置标记。DC03 在关闭同步提交或 nd_outbox 为 UNLOGGED 时拒绝启动；真实 HTTP 通过延迟触发器 SET LOCAL synchronous_commit=off，单目标、嵌套多目标、同步及异步 Inbox、Saga 启动均拒绝确认，业务与持久记录回滚，恢复后沿用原键。复验 QUERY 及 Outbox 备份隔离、共享 RESULT、计时器、MinIO 和跨库归档。128 次普通请求无表/有表均 384 次 SQL，批量/嵌套批量均 3977 次；不等于相对旧版无开销。只证明本地 WAL 和已接入的延迟写入复核点，不证明副本无损、所有后端能力或签名候选 A/B。
+
 DC-18/21/28/30/31/39/40（`052bdfdd`，基线 `113eadbf`，macOS ARM64 debug `13e0d0f0ceb7b0fab581056b9cd2db83623e03045a8ceca2cb8327caa853a5df`）：同一本机构建完成 12 组回归及 2 项定向复现。真实 Neton HTTP 与 PostgreSQL 下，基线在管理审计提交时额外放行另一成员，或迟到回执结算时改写尝试数，均误报 APPLIED。现人工重投校验同组其他成员，迟到回执与冲突指纹写入校验整条提交及投递记录；延迟篡改返回 UNKNOWN 并回滚，原命令可重试。通用 Saga 已归档时不能以归档消耗的版本代替恢复 CAS，按原键、回执查询和归档重放均拒绝缺失版本。复验两跳接续、旧备份隔离、满载恢复及多目标重试追踪。仅覆盖上述场景，未替代同一签名候选跨平台及性能验收。
 
 DC-18/33/39/40/41/50/51/53（`113eadbf`，基线 `9389fd59`，macOS ARM64 debug `606f63f293d4dc5a5b90f8c59ba71a2849a0602fee0d28cff5e0dd75a77bda6c`）：同一本机构建 10 组真实 Neton HTTP、独立 PostgreSQL 与 MinIO 相关回归通过。`7fb7af3c` 在目标游标写入时延迟改写保留期 1 秒仍返回 200。现复核载荷绑定、原迁移引用与期限；延迟改期或删除引用返回 409，不推进游标、版本和回执，失败副本可回收，按原计划重试。旧库无 owner 列的通用批次也覆盖摘要漂移。Checkout 前向迁移在取消计时器后复核源历史及 owner，延迟篡改整笔回滚。复验两跳混合载荷、共享 RESULT 池、Outbox 预留仅兑现一次、回收后原审计与重启隔离。三组并跑遇 PostgreSQL 100 连接上限，错开组间启动后按原断言重跑通过；不计为满载或签名候选验收。
