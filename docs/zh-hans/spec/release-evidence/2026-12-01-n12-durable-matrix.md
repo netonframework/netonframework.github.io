@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-21/23/26/30/39/41/49（`e099dba2`，macOS ARM64 debug，SHA-256 `4bd82b5816e5d01530d4d0889ae0d08d6217444111342189d430756ad06f5216`）：真实 Neton HTTP 与独立 PostgreSQL。旧版 AFTER INSERT 改写失败原因后仍 ACK 原 RESULT；`durable_dc30_sender_results.py` 验证改写终态或冲突摘要返回 503 UNKNOWN 且无残留。非事务序列见证截止前已插入，触发器等待跨过排空期限后回滚，重复排空不延长截止，切换后按原键结算、业务一次。`durable_query_command.py`、`durable_callback_fanout.py` 含备份隔离及追踪、Durable 原生测试及 `durable_cost.py` 含 MinIO 本机通过。DC-45 Linux 工作流 49052651576、49052932172 的 Durable HTTP 子任务分别在普通写和状态组断连，已加诊断，未降并发、未增加重试；Linux 未通过，非统一候选。
+
 DC-31/36/39/50/54（`be52154f`，macOS ARM64 debug，SHA-256 `480d07d19da9eea4c16852b20d62f27625a8457b827ad8cd5bd41b17697fbff6`）：真实 Neton HTTP、独立 PostgreSQL。旧版首次取消在审计被替换为 CONFLICT 后仍返回 200 APPLIED；修复后 `durable_control.py` 验证单独改审计、同时改写命令与审计、COMMIT 时触发 V077 拒绝均返回 503 UNKNOWN，无残留决定或计时器变更；原键重试一次提交，重放不再更新 owner。`durable_outbox_evidence.py` 验证 V078 拒绝错误恢复原因后原隔离状态、尝试额度和冲突证据不变，无残留审计；两种迟到回执顺序、8,192 条记录迁移丢最终响应及激活后原审计查回通过。Durable 原生测试、数据库编译 ABI 和 API/ABI 策略检查通过。非统一候选。
 
 DC-18/54（`4a3382df`，macOS ARM64，`durable_outbox_continuation.py`）：四个真实 Neton HTTP 进程共享独立 PostgreSQL。总容量 5、恢复预留 2、已有一个父任务及其预留。跨命名空间普通生产者分别直接及嵌套 JOIN 提交八条；非事务序列证实两次都已插入两条事件才触及限制，HTTP 409 后业务行、信封和提交键全回滚，另一实例逐键查无记录。之后两实例竞争余下预留仅一方成功，普通名额用尽后两条恢复均能兑现，丢响应重启后按原键查回，没有重复效果。不替代统一候选。
