@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+N12-05/DC-18/20/54（`c8534023`，macOS ARM64，非统一候选）：`serial_saga_runtime.py --enlisted-start-only` 在业务行插入后分别改写 trace、清空关联、替换启动键、替换操作、改写尝试次数、删除预留及改写 lane。七次真实 HTTP 失败均无业务行、启动键、检查点、意图和预留，无外发。恢复后同键提交，重启并用不同 trace 重放不改原关联；实际投递仅一次，沿用首次 trace 和独立新 span。分组执行串行 Saga 默认场景、15 项原生 PostgreSQL 测试、六种迟到 RESULT 顺序及 `durable_payload_joint_drain.py --with-saga` 通过；三进程满载 60 秒完成 81 个补偿流程。未替代跨平台和发布级 A/B。
+
 DC-18/21/39/54（`d2257b11`，macOS ARM64，非统一候选）：`durable_payload_joint_drain.py --with-saga` 真实 Neton HTTP、独立 PostgreSQL 与 MinIO 切换后再用事务入口建立待领取工作。真实 pg_dump/pg_restore 分别注入业务行缺失、外键缺失、预留丢失、队列错写及池绑定改变，五种恢复均回滚，不发布新代次；正常恢复时原业务行、审计证明和预留保持，原键、新键、直接业务更新和发送均拒绝。另验旧备份、并发恢复及归档后人工恢复审计隔离。只核对登记范围内的行覆盖及 V021 待领取占用，不以备份内容代替独立业务对账。
 
 DC-18/39/40/41/54（`0eb70cb4`，macOS ARM64，非统一候选）：真实 Neton HTTP、独立 PostgreSQL 与 MinIO 的 `durable_payload_joint_drain.py --with-saga` 已从并发 `enqueueStart` 开始，在同一计划接续本地业务行、Saga、预留、审计及外部参与方、Inbox、Outbox、载荷和计时器证明。清单不符拒绝准备，目标缺外键不排空，源缺行不退休，目标触发器吞行时激活整笔回滚；原计划重试、激活提交丢回包后重启，旧库拒写，原键、金额和审计可查。另验三库两跳拒绝删表计划、补偿只释放一次。15 项原生 PostgreSQL 测试、备份恢复隔离、五类排空锁竞争及三进程持续 60 秒 80 个补偿流程通过。只支持本地显式登记的 public 不可变表（最多 8 张，saga_id 主键外键，每个启动一行，沿用总行数和字节界限），不代表任意业务表自动迁移或跨库原子开放。
