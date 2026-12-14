@@ -75,7 +75,6 @@ resetAfterMs = 300000
 `NetonContext` 属于应用。`ServiceContext` 属于一代服务，提供 application、name、generation、scope、logger、worker、execution 和 accepting。应用可按连接实现 `SessionContext<U>`，提供 service、id、可空的 user。认证策略和会话失效由应用控制，非网络服务可以直接传 ServiceContext。只向处理方法传上下文和业务消息。
 
 ```kotlin
-import neton.core.annotations.Dispatcher
 import neton.core.annotations.Handler
 import neton.core.annotations.Logic
 import neton.core.messaging.MessageDispatcher
@@ -94,7 +93,6 @@ class GreetingHandler(private val logic: ReplyLogic) {
     fun ping() = "PONG"
 }
 
-@Dispatcher
 class GreetingDispatcher(private val handler: GreetingHandler) :
     MessageDispatcher<SessionContext<String>, String, String> {
     override suspend fun dispatch(context: SessionContext<String>, message: String) =
@@ -106,7 +104,7 @@ class GreetingDispatcher(private val handler: GreetingHandler) :
 }
 ```
 
-`@Dispatcher` 必须实现 MessageDispatcher。`@Handler` 可包含多个普通或挂起方法，也可以实现 `MessageHandler<C, M, R>.handle`。共享对象由 KSP 按构造依赖顺序装配。禁止向共享对象直接注入会话、ServiceContext、ServiceReadiness 或服务实例。共享 Logic 要支持并发访问。HTTP Controller 和 Handler 可注入同一个 Logic。
+向服务注入 GreetingHandler，在 init 中手动创建 GreetingDispatcher。`@Handler` 可包含多个普通或挂起方法，也可以实现 `MessageHandler<C, M, R>.handle`。共享对象由 KSP 按构造依赖顺序装配。禁止向共享对象直接注入会话、ServiceContext、ServiceReadiness 或服务实例。共享 Logic 要支持并发访问。HTTP Controller 和 Handler 可注入同一个 Logic。
 
 ## 调度、背压和超时
 
@@ -140,7 +138,27 @@ fun pipeline(context: ServiceContext, dispatcher: GreetingDispatcher) =
 - 默认 `WORKER` 在共享调度器上执行，`DIRECT` 保留调用方上下文，适合轻量处理。`execution.cpu` 默认复用 worker，可通过 NetonExecution 指定其他调度器。阻塞调用显式切换到 `execution.blocking`。并行度与在途数分别控制。
 - 执行许可覆盖挂起过程。队列满立即拒绝，默认等待容量为零。排队和执行超时默认关闭。执行期限包含 Worker 调度。通过 MessageTimeoutException.phase 区分两个阶段。外层和业务内部的协程取消继续传播。超时不会回滚已完成的写入。
 - 服务和会话上下文会自动检查准入。读取 `inFlight`、`queued` 获取瞬时值，`MessagePolicy.observe` 接收结果分类和总耗时。观察回调应快速返回。默认错误原样抛出，示例只转换已知异常。
-- 同一连接按顺序等待处理，连接之间并发。TCP 使用 Neton IO 的 Decoder、Encoder、Framed 处理消息边界。只把独立数据传给 Worker。流和可复用缓冲区留在所属 Reactor。主动发送可实现 `MessageSender<M>`，由适配器串行回写。
+- 同一连接按顺序等待处理，连接之间并发。使用 Codec 定义 TCP 帧边界。只把独立数据传给 Worker。流和可复用缓冲区留在所属 Reactor。主动发送可实现 `MessageSender<M>`，由适配器串行回写。
+
+## 在服务中组合协议与分发
+
+使用可选模块 `com.netonstream:neton-net`。双向协议只需实现一个 `Codec<I, O>`，包含 decode 和 encode。也可直接组合已有的 IO 编解码器。下面的行协议复用上面的 pipeline，在 Service.init 中调用一次 greetingEndpoint。
+
+```kotlin
+import neton.io.codec.LineCodec
+import neton.net.Codec
+import neton.net.MessageEndpoint
+import neton.net.serve
+
+fun greetingEndpoint(context: ServiceContext, handler: GreetingHandler) =
+    MessageEndpoint(
+        Codec(LineCodec, LineCodec),
+        pipeline(context, GreetingDispatcher(handler)),
+        maxFrameBytes = 4096,
+    )
+```
+
+每条连接调用 `endpoint.serve(stream, session)` 顺序应答，连接所有者在 finally 关闭流。帧长上限包含分隔符。无状态 Codec 可共享，有状态协议传入 `::ConnectionCodec`，每条连接单独创建。多帧推送用 `endpoint.open(stream)` 取得连接，分别调用 receive、endpoint.dispatch 和 send。分发结果可以与出站消息类型不同。
 
 ## 可运行示例
 

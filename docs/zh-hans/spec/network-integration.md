@@ -4,12 +4,21 @@
 
 ## 接入边界
 
-网络接入由文档和 examples 示范。Core 不依赖 TCP、QUIC、WebSocket 或 msgtrans 的连接类型。本轮不发布 `neton-net`、`neton-tcp`，不新增网络 DSL。业务 Service 直接实现 NetonService，可选的 TcpService 基类只放在示例中。
+1.2.0 新增可选模块 `com.netonstream:neton-net`。普通 NetonService、原始字节服务和自带协议栈的服务可独立运行。使用 MessageEndpoint 时必须在代码中传入双向 Codec 和实现 MessageDispatcher 的策略。配置只能提供端口及预算等参数。Core 保持传输无关，neton-net 复用 IO 的 Buffer、Decoder、Encoder 和 IoStream。
+
+## 类型与生命周期
+
+- `Codec<I, O>` 同时实现 `Decoder<I>` 与 `Encoder<O>`。无状态实现用 object，传入 `MessageEndpoint(codec, dispatcher)`。有连接状态时传 `MessageEndpoint(::ConnectionCodec, dispatcher)`，open 时为每条连接调用一次工厂。读写两端共用同一个实例，不能跨连接复用可变状态。
+- `MessageEndpoint<C, I, O, R>` 在 Service.init 中构造，每代重新创建。Dispatcher 是普通类或函数接口，路由由业务决定。KSP 注入 Handler 和 Logic。需要拦截、限流和执行调度时传入同代共享的 MessagePipeline。禁止按连接新建管线绕开全局容量。
+- 在 run 中绑定并报告就绪。连接协程调用 open，独占输入缓冲，串行回写，finally 关闭底层流。请求应答场景可直接 serve。多帧、主动推送及无应答场景分开调用 receive、dispatch、send，R 可以是业务决定，O 是出站帧。第三方传输可适配 IoStream 或使用独立 Codec 与分发接口。Endpoint 不创建后台线程、不拥有监听器，也不替换 Service 监督。
+- 不完整帧返回 null 且不消耗输入；完整帧必须推进读游标。截断、超长、非法编码和 I/O 失败向连接所有者传播。端点检查单帧实际长度，默认上限 1 MiB，含帧头。协议须在分配前校验声明长度。调用方限制连接数、待写队列、执行数、总字节和截止时间。业务对象不得持有指向可重用缓冲的切片。失败或取消后退出连接，不自动重放。
+- 迁移时删除旧的 Dispatcher 注解及其导入。原来注入分发器的服务改为注入 Handler，在 init 显式构造分发策略。旧 KSP 产物需要重新生成。
 
 | 所有者 | 职责 |
 |---|---|
 | Core | 注入、运行监督、取消、退出原因与应用停止协调 |
-| 网络库与示例适配代码 | 监听、接收、连接登记、并发上限、作用域、关闭及线程归属 |
+| neton-net | 组合编解码与分发，按连接复用缓冲并串行写帧 |
+| 网络库与适配代码 | 监听、接收、连接登记、并发上限、作用域、关闭及线程归属 |
 | 应用 | 接收原生连接，定义会话、分帧、编解码、路由、身份和消息处理 |
 | 共享 Logic | 在各入口执行相同业务规则，明确可变状态的写入所有者 |
 

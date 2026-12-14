@@ -1,5 +1,15 @@
 # Neton 1.2.0 TODO：可验证的多系统协作底座
 
+## 网络端点 TODO · N12-15 / N12-17
+
+以[接入规范](./network-integration.md)为准。本次修订覆盖此前仅提供示例的模块边界，适用于 1.2.0 源码。
+
+- [x] NET-04 移除 Dispatcher 注解及其 KSP 绑定，保留 MessageDispatcher、Handler 与 Logic，迁移三个示例。
+- [x] NET-05 新增 neton-net，验证双向 Codec、连接隔离、半包、粘包、截断、背压和取消。
+- [x] NET-06 验证真实 Service.init、请求应答与多帧推送接入，区分源码组合构建、发布与平台执行证据。
+
+[源码验证](https://github.com/netonframework/neton/commit/ede8e860)覆盖 macOS ARM64 的 5 项端点测试、Core、KSP 和 HTTP + TCP、Actor、msgtrans 示例。外部区服完成生命周期与 CLI 回归，TCP 目录核对 28,880 条路由和 57,760 帧。Linux x64、Linux ARM64、MinGW x64 完成模块编译。其他平台运行和 Maven Central 发布另行验收。
+
 > **r41 · 2026-12-14 · N12-21 [跨层运行契约](./runtime-contracts.md) 完成本地源码联调，平台及压力验收继续跟踪。**
 >
 > **r40 · 2026-12-13 · N12-20 [并发与容量](./concurrency.md) 进入源码预览，覆盖服务隔离、HTTP 调度、下游预算、运行期互斥与混合负载。**

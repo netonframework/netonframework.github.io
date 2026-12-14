@@ -45,7 +45,7 @@ The built-in HTTP adapter defaults to `0.0.0.0:8080`. Review the address and por
 ## How assembly works
 
 1. KSP generates the application entry when it sees a local `@Controller`, `@Service` or `@Command`, a nonempty `neton.modules` selection, or `ksp { arg("neton.application", "true") }`. Libraries declare `neton.moduleId`. Applications select libraries through `neton.modules`. The framework orders initializers by dependency without runtime scanning.
-2. KSP registers local controllers, service factories and shared `@Logic`, `@Handler` and `@Dispatcher` instances. A local controller or a selected module with positive `stats["routes"]` enables defaults for the HTTP and routing implementations visible at compile time. Merely linking HTTP libraries leaves a service-only process headless.
+2. KSP registers local controllers, service factories and shared `@Logic` and `@Handler` instances. A local controller or a selected module with positive `stats["routes"]` enables defaults for the HTTP and routing implementations visible at compile time. Merely linking HTTP libraries leaves a service-only process headless.
 3. Explicit components initialize first. An existing `HttpAdapter` or `RequestEngine` binding suppresses its corresponding default. Keep custom adapters or `routing { … }` routes, or use only `http { port = 8081 }`. [Configuration precedence](./configuration.md) still applies.
 4. Install databases, Redis, cache, security, WebSocket and custom configuration registries as needed. `onStart` runs before bindings freeze. `onReady` runs once required services and any HTTP listener are ready. `getHttpPortOrNull()` returns null in a headless process.
 

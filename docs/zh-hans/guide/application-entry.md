@@ -45,7 +45,7 @@ port = 18080
 ## 谁负责装配
 
 1. 应用编译单元有 `@Controller`、`@Service`、`@Command`、非空 `neton.modules`，或设置 `ksp { arg("neton.application", "true") }` 时，KSP 生成应用入口。库设置 `neton.moduleId`，由应用通过 `neton.modules` 选择。框架沿用依赖拓扑顺序，无运行时扫描。
-2. KSP 注册本地 Controller、Service 工厂及共享的 `@Logic`、`@Dispatcher`、`@Handler`。有 Controller，或所选模块声明的 `stats["routes"]` 大于零时，入口按可见依赖补齐 HTTP 和 Routing。纯 Service 即使能引用 HTTP 库也不会因此监听端口。
+2. KSP 注册本地 Controller、Service 工厂及共享的 `@Logic`、`@Handler`。有 Controller，或所选模块声明的 `stats["routes"]` 大于零时，入口按可见依赖补齐 HTTP 和 Routing。纯 Service 即使能引用 HTTP 库也不会因此监听端口。
 3. 显式配置和组件初始化优先。已有 `HttpAdapter` 或 `RequestEngine` 绑定时分别跳过对应默认组件。可以只写 `http { port = 8081 }`，也可以保留自定义适配器和 `routing { … }`。配置文件和命令行覆盖仍遵循[配置优先级](./configuration.md)。
 4. 数据库、Redis、缓存、安全、WebSocket、自定义配置注册表按需安装。`onStart` 在冻结前执行，`onReady` 在必需服务就绪、HTTP 成功监听后执行。纯服务应用可通过 `getHttpPortOrNull()` 判断 HTTP 是否存在。
 
