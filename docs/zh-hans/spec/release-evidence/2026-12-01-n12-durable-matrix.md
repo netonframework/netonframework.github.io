@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/31/39/41（`9a87549b`，macOS ARM64 debug `1fec1a6383548f50943132f3ef68fedc38f0af9a392603ecd3da0035158102cb`）：真实 Neton HTTP 与独立 PostgreSQL。RESULT 整池两跳后按固定计划结算，错误组不读发送方，证明读取期间源退休表不可用返回 503，两名额保留。恢复原计划后仅释放 A，独立连接确认提交后未读响应即强杀控制进程，重启按原键查回同一审计；同键异参冲突，重放不多查发送方，迟到 ACK 不改写，B 正常释放。完整整池迁移、联合 Saga 后继切换、Inbox 迁移、本地在途和等待重试结算通过。非全部管理命令或统一签名候选验收。
+
 DC-33/38/41/42/54（`c1ea4542`，macOS ARM64 debug `3d99dd715fcedae50411dd4607a797e587ef294b5a36f62bb1aae081e5db0561`）：真实 Neton HTTP、独立 PostgreSQL 与 MinIO。旧版本分片解绑后重挂见证为 INSERT 和 UPDATE；新版只写引用，原版本、摘要、内容不变，再次解绑后可回收。定时器与混合 Saga/载荷/Outbox 迁移后续作在已写入的事务中捕获过期句柄异常仍整批回滚，原 owner 和预留可重试，只有一次业务效果。定时器迁移、CALLBACK、多进程载荷租约与容量回归通过。非全部 JOIN 或统一签名候选验收。
 
 DC-18/41/42（`53612491`，macOS ARM64 debug `43fb44d4180ac7501a2e3012d703cdf025fe004f77cbc992d69853b015a36225`）：真实 Neton HTTP、独立 PostgreSQL。旧构建在延迟触发器额外插入 NORMAL 侵占恢复预留时误返回 200；新构建对此及三通道合计 4 超过物理上限 3 均返回 503 PROFILE_MISMATCH。序列证明触发，原键 404，pending 和额外行均为零，后续原键并发准入仅一个成功。双 worker 满载排空、前向切换、取消排空、启动键回归及 4 个原生容量测试通过。适用于 V010 admitAndWrite/checkAdmission 的可重复计数入口，不代表所有宿主存储或统一签名候选通过。
