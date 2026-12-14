@@ -1265,6 +1265,14 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 3. N12-05 记录运行模式、服务代次、退出原因和重启次数。N12-06/09 验证就绪和撤销顺序，不能把本地 `@Service` 自动发布为发现端点。N12-16 与 N12-14 共测命令参数和配置覆盖的分界。
 4. N12-12 提供纯服务、纯命令、TCP、HTTP + TCP 和 msgtrans 示例。N12-08 贯穿各步，记录原生平台、依赖来源、增量构建和真实进程退出证据。候选记录与历史证据分开，不追认旧报告覆盖 r35。
 
+### 12.2 M1 回归修复记录
+
+- [x] **M1-05 排查并修复 Durable Saga、Delivery 失败**（2026-12-15，关联 N12-07、N12-10）。
+
+[框架提交 `a6973275`](https://github.com/netonframework/neton/commit/a6973275eae67ae85212b47e249f76c0e10fb54d) 在取得 Outbox 行锁后检查结算截止时间，过期回执保留原租约供恢复。异步 Inbox 启动测试补齐了 `receipt_gate` 并等待后台任务到达。Saga 测试让迁移截止时间早于数据库锁超时，验证租约仍有效时返回 `FENCED`。
+
+本地 macOS ARM64、PostgreSQL 17 回归通过 34 个脚本（Delivery 21、Saga 13），三个原始失败场景各追加运行 3 次均通过。[Backend CI #49369103522](https://github.com/netonframework/neton/actions/runs/49369103522) 在 Ubuntu 24.04 上通过了 [Durable HTTP 前置检查](https://github.com/netonframework/neton/actions/runs/49369103522/job/151936775368)、[Delivery](https://github.com/netonframework/neton/actions/runs/49369103522/job/151941367897) 和 [Saga](https://github.com/netonframework/neton/actions/runs/49369103522/job/151941367900)。本项仅验收上述回归，同次运行的 [Objects](https://github.com/netonframework/neton/actions/runs/49369103522/job/151941367906) 仍失败，完整发布验收另行跟踪。
+
 ## 13. 稳定性、性能与验收
 
 - 每个 SPI 配一致性套件；假实现验证可控竞态，真实网络/数据库验证实际副作用，两者不可互相替代。
