@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-21/31/39/47（`d5562e8e`，macOS ARM64 debug `32837ba34d0a41f5a3d8a008cc2f3f3760aa61e7c23e1830c093e13cb8d74ec4`）：真实 Neton HTTP、独立 PostgreSQL。旧版 `058c6570` 复现年份 10000 对账误接受，原取消状态 UNKNOWN 但审计误报 APPLIED。新旧取消迁移路径回归通过：源端异常时间冻结回滚、目标导入注入公元前年份保持 STANDBY；按原计划恢复后，日期越界、无穷时间或非法摘要使本地及路由审计（原键、回执 ID）与取消重试均返回 503 UNKNOWN。修复后原 APPLIED、CONFLICT 回执与审计保留，只退款一次。实测 Saga 活跃与归档恢复、取消对账、Timer 及 Outbox（旧版与 V079）损坏备份回滚；另通过 Native 20 项、下一跳迁移及 MinIO 联合排空回归。仅本机证据，未替代统一签名候选及发布性能验收。
+
 DC-14/42/54（`058c6570`，macOS ARM64 debug `ddbdb5ce3d537fb1793833fdb7b5a0541e7ed9bad859be83e154f3bf044cefc8`）：真实 Neton HTTP 与独立 PostgreSQL，业务块留下已挂起子任务时，同步 Inbox 前置守卫、业务回调与外层 JOIN、带槽 Outbox 写入均在延迟触发器执行前回滚，无业务、键、回执、信封或容量残留。异步 Inbox 的业务回调与 RESULT 写入回调分别注入故障，同一 worker 重试期间原回执仍为 RECEIVED，业务回调未结束不进入结果写入；解除故障后原键只生效一次，保留一条匹配 RESULT。回执、异步 Inbox（含 Native）、有界 Outbox、迁移后 RESULT 审计及前向 Saga 切换回归通过。未替代同一签名候选和跨平台性能验收。
 
 DC-42/54（`710ea0ba`，macOS ARM64 debug `cac08d42ea99cfae803f20f28b4f47817448ea25ad4627c86a87d92934693036`）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO。基线只加夹具，串行 Saga 业务块返回时仍有挂起子任务，延迟触发器序列已被推进。新版串行 Saga 启动、定时器调度和普通载荷引用均在业务写入后、延迟约束执行前拒绝未结束子任务；独立连接核对回滚及延迟序列未推进，正常原键重试成功。事务 18 项、Saga Native 20 项、启动键、取消排空、前向切换、定时器、载荷回收与读取容量、版本化分片上传回归通过。仅本机，不代表其他入口、统一签名候选或性能验收通过。
