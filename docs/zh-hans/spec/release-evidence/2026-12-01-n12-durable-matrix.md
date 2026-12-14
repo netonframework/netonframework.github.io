@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/18/39（`531dcc62`，macOS ARM64 debug HTTP `8bc5b1bd6ea02093d8437778aa5ac72bb3e1a6f0c6d3c35854d6982cc152ec16`）：真实 Neton HTTP、独立 PostgreSQL、MinIO。旧版替换令牌后放行旧响应仍触发语句级 DELETE 序列；修复后序列未调用，新租约不变。空回收、重复领取与缺失释放不发无效写；抑制有效释放后捕获异常仍回滚。嵌套 JOIN 按最终名额核对，延迟改写 pending lane 或提交前替换 worker token 均回滚。Native 兼容 1 项及 20 项、worker fencing、启动 JOIN、状态推进、人工恢复与归档、取消迁移、载荷联合切换和 Checkout 满载专项通过。未替代其他驱动、统一签名候选及发布级性能验收。
+
 DC-18/54、DC-31/39/41（`d7789cd9`，macOS ARM64 debug HTTP `c0d44582a3ba9019a5f63de29da17a1f2c0bcc9765f55541bd65a3b8d6491eed`，同源码 Native 专项）：真实 Neton HTTP、独立 PostgreSQL、MinIO。旧版捕获错误 runtime 后启动键、流程、意图、待处理名额和业务各留一行；同步及异步 Inbox 负例失败，Checkout 首次容量配置延迟改写仍返回 200。修复后同事务已写入再混用资源或过期句柄整笔回滚，原键只生效一次。串行 Saga 待处理与 worker 上限、Checkout 首次和已建档预留配置在提交前被改写均返回 503，原配置和容量不变。Inbox 全套含 4+2 项 Native、串行 Saga Native 兼容 1 项及 20 项、启动 JOIN、Checkout 双实例满载、人工恢复与归档迁移、取消迁移和联合载荷切换通过。未替代其他驱动、统一签名候选和性能验收。
 
 DC-54/29/41（`d77a2443`，macOS ARM64 debug `5e65b238237f064c82912608884c59025c4ede2b68c38ec073fcd7ec47401c71`）：真实 Neton HTTP、独立 PostgreSQL、MinIO。旧桥捕获错误代次后仍提交业务、键、消息各一行；定时器和载荷的错实例回滚负例也失败。修复后普通和 V079 Outbox、定时器 owner、载荷引用在首笔写入后捕获错误资源的直接写或嵌套 JOIN 均整笔回滚，序列见证真实写入，未占用消息槽位。迁移后路由写入前拒绝错误租户不妨碍原键重放；已写多目标、QUERY、EVENT 后混用租户则全部回滚。按键 Outbox、控制、载荷、定时器迁移、版本化分片、联合 Saga 切换、HTTP 多目标全套及路由专项通过。未覆盖所有资源混用组合，未替代同一签名候选跨平台及性能验收。
