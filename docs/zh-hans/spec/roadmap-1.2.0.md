@@ -4,6 +4,10 @@
 
 以[接入规范](./network-integration.md)为准。本次修订覆盖此前仅提供示例的模块边界，适用于 1.2.0 源码。
 
+- [x] NET-07 有界写入笔数与字节预留，覆盖排满、取消释放、部分写失败和连接隔离。
+- [x] NET-08 读写共享 WorkDeadline，观测排队、收发、失败和拒绝，验证超时不会重放。
+[NET-07/08 源码](https://github.com/netonframework/neton/commit/86df2b90)在 macOS ARM64 通过 10 项端点测试、HTTP + TCP 混合冒烟与四目标 ABI 校验。Linux 与 Windows 实机执行待验收。
+
 - [x] NET-04 移除 Dispatcher 注解及其 KSP 绑定，保留 MessageDispatcher、Handler 与 Logic，迁移三个示例。
 - [x] NET-05 新增 neton-net，验证双向 Codec、连接隔离、半包、粘包、截断、背压和取消。
 - [x] NET-06 验证真实 Service.init、请求应答与多帧推送接入，区分源码组合构建、发布与平台执行证据。

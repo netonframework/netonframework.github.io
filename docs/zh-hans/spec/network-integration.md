@@ -6,6 +6,20 @@
 
 1.2.0 新增可选模块 `com.netonstream:neton-net`。普通 NetonService、原始字节服务和自带协议栈的服务可独立运行。使用 MessageEndpoint 时必须在代码中传入双向 Codec 和实现 MessageDispatcher 的策略。配置只能提供端口及预算等参数。Core 保持传输无关，neton-net 复用 IO 的 Buffer、Decoder、Encoder 和 IoStream。
 
+## 1.2.0 写入背压与期限
+
+每条连接只有一个读者，写入在同一传输所有者上串行执行。NetworkPolicy 可选。默认允许一个写者与 15 个等待者。每笔发送保守预留一个 maxFrameBytes，容量取笔数与字节预算折算笔数的较小值。计入正在写入的帧。此预算不计应用自行保留的对象。无空间立即抛出 WriteRejectedException，交给业务选择丢弃、断开或降级。取消与异常在 finally 释放预留。
+
+读帧、排队写入、写流与 flush 继承 WorkDeadline 的剩余时间。没有期限时由调用方决定空闲策略。等待者超时不影响当前写者。已开始编码或写入后失败必须废弃连接，禁止自动重试。可选观察器报告阶段、耗时及结果，不携带报文或身份。观察失败不能改变 I/O 结果。
+
+### 协议与分发的选择
+
+- `codec.reply { request -> response }` 用于无上下文的顺序应答。可直接调用 serve(stream)。
+- `codec.endpoint { session: Session, request -> decision }` 保留独立的上下文、请求、响应与决策类型。仅当决策就是响应时提供自动应答。自定义 MessageDispatcher 或 MessagePipeline 可直接传给 MessageEndpoint。
+- `Codec(existing)` 适配已经实现 IO 两个接口的对象，`Codec(decoder, encoder)` 组合单向实现。适配仅在组装期发生，缓冲区属于连接。
+- availableWrites 表示当前可预留笔数。无竞争时直接尝试获取写锁，不发出排队成功事件。观察器不应阻塞。工作期限由调用方提供，连接协程负责最终关闭。
+- 参考 [MINA 协议过滤器](https://mina.apache.org/mina-project/userguide/ch9-codec-filter/ch9-codec-filter.html)、[Netty 写水位](https://netty.io/4.1/api/io/netty/channel/WriteBufferWaterMark.html) 和 [Tokio Framed](https://docs.rs/tokio-util/latest/tokio_util/codec/struct.Framed.html)。Neton 在编码前按整帧预留，采用硬上限和显式拒绝。跨库吞吐及延迟仍需同机同负载验证。
+
 ## 类型与生命周期
 
 - `Codec<I, O>` 同时实现 `Decoder<I>` 与 `Encoder<O>`。无状态实现用 object，传入 `MessageEndpoint(codec, dispatcher)`。有连接状态时传 `MessageEndpoint(::ConnectionCodec, dispatcher)`，open 时为每条连接调用一次工厂。读写两端共用同一个实例，不能跨连接复用可变状态。

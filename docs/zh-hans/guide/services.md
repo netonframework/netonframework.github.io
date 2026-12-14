@@ -152,13 +152,35 @@ import neton.net.serve
 
 fun greetingEndpoint(context: ServiceContext, handler: GreetingHandler) =
     MessageEndpoint(
-        Codec(LineCodec, LineCodec),
+        Codec(LineCodec),
         pipeline(context, GreetingDispatcher(handler)),
         maxFrameBytes = 4096,
     )
 ```
 
 每条连接调用 `endpoint.serve(stream, session)` 顺序应答，连接所有者在 finally 关闭流。帧长上限包含分隔符。无状态 Codec 可共享，有状态协议传入 `::ConnectionCodec`，每条连接单独创建。多帧推送用 `endpoint.open(stream)` 取得连接，分别调用 receive、endpoint.dispatch 和 send。分发结果可以与出站消息类型不同。
+
+### 从一行应答到业务路由
+
+同一个 Codec 可以搭配不同的分发策略。将以下对象创建一次，连接回调只负责调用 serve。
+
+```kotlin
+import neton.io.codec.LineCodec
+import neton.net.*
+
+val lines = Codec(LineCodec)
+val echo = lines.reply(maxFrameBytes = 4096) { it }
+val chat = lines.endpoint(maxFrameBytes = 4096) { name: String, line ->
+    "$name: $line"
+}
+
+// echo.serve(stream)
+// chat.serve(stream, authenticatedName)
+```
+
+业务分发器可以是 lambda、MessageDispatcher 实例或共享 MessagePipeline。需要每条连接独立保存协议状态时使用 `MessageEndpoint(::ConnectionCodec, dispatcher)`。简单应答直接在连接协程执行，阻塞业务需显式调度。
+
+`NetworkPolicy(maxPendingWrites = 8, maxPendingBytes = 32768)` 与 4096 字节帧上限组合时，每连接允许一笔正在写和七笔等待。availableWrites 是瞬时余额。额度不足会抛出 WriteRejectedException。等待时被取消只释放本笔预留，写流后失败应关闭连接。观察器在连接所属线程执行，WRITE_QUEUE 的成功计时仅统计发生竞争的等待。读写使用调用者的 WorkDeadline。
 
 ## 可运行示例
 

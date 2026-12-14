@@ -152,13 +152,35 @@ import neton.net.serve
 
 fun greetingEndpoint(context: ServiceContext, handler: GreetingHandler) =
     MessageEndpoint(
-        Codec(LineCodec, LineCodec),
+        Codec(LineCodec),
         pipeline(context, GreetingDispatcher(handler)),
         maxFrameBytes = 4096,
     )
 ```
 
 Call `endpoint.serve(stream, session)` per connection for sequential replies. The owner closes the stream in finally. The frame limit includes delimiters. Share stateless codecs or pass `::ConnectionCodec` for per-connection state. For push protocols use `endpoint.open(stream)` and call receive, endpoint.dispatch and send separately. Dispatch results can differ from outbound messages.
+
+### From a simple reply to typed routing
+
+Reuse one stateless codec with different dispatchers. Build the endpoints once, then call serve from each connection callback.
+
+```kotlin
+import neton.io.codec.LineCodec
+import neton.net.*
+
+val lines = Codec(LineCodec)
+val echo = lines.reply(maxFrameBytes = 4096) { it }
+val chat = lines.endpoint(maxFrameBytes = 4096) { name: String, line ->
+    "$name: $line"
+}
+
+// echo.serve(stream)
+// chat.serve(stream, authenticatedName)
+```
+
+A dispatcher can be a lambda, a MessageDispatcher instance or a shared MessagePipeline. Use `MessageEndpoint(::ConnectionCodec, dispatcher)` for stateful protocols. Simple replies run on the connection coroutine. Move blocking work to a suitable dispatcher.
+
+With a 4096-byte frame cap, `NetworkPolicy(maxPendingWrites = 8, maxPendingBytes = 32768)` allows one active writer and seven waiters per connection. availableWrites is a snapshot. Excess sends throw WriteRejectedException. Cancelling a waiter releases its reservation. Close the connection on a write failure. Observers run on the stream owner. Successful WRITE_QUEUE timings cover contended writes only. Reads and writes honor the caller’s WorkDeadline.
 
 ## Runnable examples
 
