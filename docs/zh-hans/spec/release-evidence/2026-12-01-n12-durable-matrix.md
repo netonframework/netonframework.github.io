@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/41/42（`53612491`，macOS ARM64 debug `43fb44d4180ac7501a2e3012d703cdf025fe004f77cbc992d69853b015a36225`）：真实 Neton HTTP、独立 PostgreSQL。旧构建在延迟触发器额外插入 NORMAL 侵占恢复预留时误返回 200；新构建对此及三通道合计 4 超过物理上限 3 均返回 503 PROFILE_MISMATCH。序列证明触发，原键 404，pending 和额外行均为零，后续原键并发准入仅一个成功。双 worker 满载排空、前向切换、取消排空、启动键回归及 4 个原生容量测试通过。适用于 V010 admitAndWrite/checkAdmission 的可重复计数入口，不代表所有宿主存储或统一签名候选通过。
+
 DC-21/31/39（`bed0af80`，macOS ARM64 debug `42ccd5267c9f34d523c618e12e717be27d3bacfe1c33bbb7abaca3071ee0c472`，仅恢复 SQL、夹具及说明变化）：真实 Neton HTTP、独立 PostgreSQL 和 pg_dump/pg_restore。混合库同事务封存串行流程和补偿快照，共享表保持原串行封存错误；目标补偿代次更高或相等、缺补偿审计表、吞掉串行标记写入、混合库误用独立补偿入口均拒绝。双标记代次一致且实际写入被拒；取消迁移新旧绑定、人工恢复、归档跨库接续和 next-hop 回归通过。要求隔离恢复库，不替代宿主队列检查或统一候选。
 
 N12-05/DC-05/17/21/39/49（`606d7346`，macOS ARM64 debug，真实 Neton HTTP、独立 PostgreSQL）：`42ccd5267c9f34d523c618e12e717be27d3bacfe1c33bbb7abaca3071ee0c472` 验证 Outbox 与串行 Saga 自定义投递和网络尝试使用不同 span，重启保留原始关联，关闭传播、嵌套、超时及取消不串用宿主身份；另验迟到退款、反向补偿及排空后 RESULT 在目标只推进一次。补充 Outbox 测试夹具前的 `98c4e0c2d4c67d3430900f1921b4d6352c576cde74b5d8e88b2579c9cdc85147` 通过 CALLBACK、QUERY（含恢复隔离）、JOIN 启动和 Outbox 复制回归。非全部入口或同一签名候选验收。
