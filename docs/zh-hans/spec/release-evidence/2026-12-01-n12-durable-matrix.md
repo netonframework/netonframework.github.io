@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-30/39/50（`3da01d3b`，macOS ARM64 debug HTTP `6aece3b711c29d62d9e9d6d2cad147cbb1183f94eaa986ad642b25d9066ccbe9`）：真实 Neton HTTP 与独立 PostgreSQL。延迟触发器只改同计划另一目标时旧版错误确认 200，新版 503 UNKNOWN 且目标与终态整笔回滚；原始计划页被延迟插入额外冲突计划时 409，数据、批次回执、游标及 manifest 不变，移除触发器可按原页接续。非事务序列证明两处实际执行。满载 8192 条迁移末批应答丢失仍查回原审计，混合 Saga/MinIO 接续、预留、扇出、CALLBACK 与选定 QUERY 竞争回归通过。仅本机，非统一候选。
+
 DC-21/29/30/50（`b022fb00`，macOS ARM64 debug HTTP `3865fbccc2241416dade8f8012bca1c43a45e311d12b76ecf3c8efb49bbc17bc`）：真实 Neton HTTP、独立 PostgreSQL。旧版两个计划共用同作用域、同目标消息键时仍返回 Found；新版在线状态、原键均返回 Unknown，修复后原记录可查。两份独立登记且摘要正确的冲突计划同页导入整批回滚，原页可继续切换；重复消息键或压缩计划的归档恢复均不改变原库。QUERY 全套、CALLBACK、原键、扇出、Outbox 备份和 Saga/MinIO 混合预留迁移回归通过。仅限本机，统一签名候选待验。
 
 DC-29/30/50（`0f27fcb2`，macOS ARM64 debug HTTP `1b9a6b13e24c0915764ab11a69c446efb7589f751369e04b4f514f827e5e6e75`）：真实 Neton HTTP、独立 PostgreSQL。旧版在保留冲突标记却丢失终态、终态 UUID 与交接回执不一致时均误报 Found；修复后状态及原键查询返回 Unknown，恢复原记录后可查，QUERY 不重发或新增轮询。篡改成员身份或删除冲突对应终态并重算传输摘要，目标拒绝且批次回执、数据、游标、manifest 版本不变，原页可继续切换。CALLBACK、QUERY 归档恢复、原键事务、扇出与 Saga/MinIO 混合载荷预留接续回归通过。仅本机，不替代统一签名候选验收。
