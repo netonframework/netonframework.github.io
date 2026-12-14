@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/11/14/30（`459c5d60`，macOS ARM64 debug `90b3d0f381381d350212d65ac8d4d4e3712077a25cf8a09617ce3eddcea5599b`）：真实 Neton HTTP 与独立 PostgreSQL。旧版复现 EVENT、QUERY 发送和轮询在队首领取持续失败时阻塞后续消息，异步 Inbox 连续两条同时间记录在写入租约前失败也会阻塞第三条。修复后原 worker 在故障解除前即可完成健康消息；故障记录未误确认，解除后按原键恢复，已交接的 QUERY 只轮询、不重发，业务不重复生效。完整 EVENT、QUERY、异步 Inbox、多目标 HTTP、Outbox 追踪回归和 Saga Native 20 项通过。仅本机证据，不替代统一签名候选、跨平台及性能验收。
+
 DC-05/11（`d3625fd6`，macOS ARM64 debug `ceee3cfcdf453c7a7286ca3cb5dde9634edb46f66fdbc5db9a02ec11437ba01a`）：真实 Neton HTTP、独立 PostgreSQL，旧版 `c4bee8d8` 在队首持续隔离失败时复现 EVENT 后续到期记录未清、健康 QUERY 无结果。新版 EVENT 即时及延迟触发器、QUERY 隔离写故障均以非事务序列确认反复失败，故障持续时其他耗尽项进入隔离、健康消息只发送一次且业务只生效一次；移除故障后原 worker 自动处理原记录。两套完整投递脚本及 Saga Native 20 项通过，含 64 条清扫上限、混合积压、60 秒断网与发送库 SQL 时钟偏移、迁移及备份恢复。未替代主机时钟偏移、长时跨平台与统一签名候选性能验收。
 
 DC-31/42/48/50/51/54（`c4bee8d8`，macOS ARM64 debug `f419092ec22bed5d941b2e1f6e1ededb8634eb64a1483b7a3fc28ddbbca9a103`）：真实 Neton HTTP、独立 PostgreSQL 及 MinIO。管理命令在事务内授权或决策、迁移批次写入、本地 manifest 激活、跨库目标激活回调留有挂起子任务时，非事务序列证实未刷新延迟触发器，业务行、映射、控制行、回执和审计无部分提交；原键重试、并发重放和丢响应后重启均保留原决策。载荷 owner 安装回调挂起时未执行发布触发器，原迁移引用保留且无目标激活；解除故障后按原计划发布、重启查询和解绑。另通过 Saga 联合排空、取消迁移、版本化对象复制、分组 Inbox 迁移、异步 Inbox 及 Native 回归。仅本机，不替代统一签名候选和跨平台性能验收。
