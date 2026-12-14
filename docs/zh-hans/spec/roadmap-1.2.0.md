@@ -1273,6 +1273,10 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 
 本地 macOS ARM64、PostgreSQL 17 回归通过 34 个脚本（Delivery 21、Saga 13），三个原始失败场景各追加运行 3 次均通过。[Backend CI #49369103522](https://github.com/netonframework/neton/actions/runs/49369103522) 在 Ubuntu 24.04 上通过了 [Durable HTTP 前置检查](https://github.com/netonframework/neton/actions/runs/49369103522/job/151936775368)、[Delivery](https://github.com/netonframework/neton/actions/runs/49369103522/job/151941367897) 和 [Saga](https://github.com/netonframework/neton/actions/runs/49369103522/job/151941367900)。本项仅验收上述回归，同次运行的 [Objects](https://github.com/netonframework/neton/actions/runs/49369103522/job/151941367906) 仍失败，完整发布验收另行跟踪。
 
+- [x] **M1-06 修复 Durable Objects 在中间节点退役时的连接重置**（2026-12-15）。[框架提交 `0f935229`](https://github.com/netonframework/neton/commit/0f935229327f04ad4716d4ebe8d9c2bb8b01191c) 将锁等待设置限定在测试屏障事务，验证两个扫描任务跨过 750 ms 后仍在等待，放行后旧节点返回 `503 UNKNOWN`。本地 66 项通过。[Backend CI #768](https://github.com/netonframework/neton/actions/runs/49380884603) 同一提交最终通过 [HTTP](https://github.com/netonframework/neton/actions/runs/49380884603/job/151999266013)、[Objects](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004121450)、[Result](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004121457)、[Saga](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004122026)、[Uploads](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004121439) 和 [Delivery](https://github.com/netonframework/neton/actions/runs/49380884603/job/152014378956)。HTTP 首次遇到依赖限流，Delivery 快照断言失败后重跑通过，后者单列 M1-07。
+
+M1-02～08 的本地验证和余项见 [M1 验收记录](./release-evidence/2026-12-15-m1.md)。M1-01 依赖基线与 Maven Central 对齐移到发版准备阶段。
+
 ## 13. 稳定性、性能与验收
 
 - 每个 SPI 配一致性套件；假实现验证可控竞态，真实网络/数据库验证实际副作用，两者不可互相替代。
