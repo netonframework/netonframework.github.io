@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-05/28/29/30/35/39/54（`74eec44a`，macOS ARM64 debug HTTP `69440d2c5df38069833bb70d04488b1bf7f392630bf3bc88211aefd73a9c59e6`）：真实 Neton HTTP、独立 PostgreSQL、MinIO。旧版同一操作同时有 EVENT 和结果计划时，同组成员仍返回 Found，QUERY 领取序列已触发。修复后单目标和整组隔离，原键不重发、不向接收方对账、人工重投不留回执、清理保留证据。冲突 QUERY 零领取，健康项先完成；移除冲突后同一 worker 按原计划恢复。ACK 与轮询结算期间新增冲突均回滚，重启只查询，接收方一次生效。HTTP 多目标与 Native 2 项、QUERY 选定竞争与路由迁移、发送方 RESULT、CALLBACK、按键与旧应用 Outbox、混合载荷 Saga 联合迁移通过。未替代其他驱动、同签名候选跨平台及性能验收。
+
 DC-29/30/35（`ca1e57f5`，macOS ARM64 debug HTTP `f29f667e9b209de83c065aacbd8d6e0517a5e95f0b11f8b1d2c080798d9e4003`）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO。旧版在原提交键仍在、全部分组关联或整份发送计划丢失时均返回 NotFound。修复后本地与切换后的多目标查询及等待返回 Unknown，等待中撤权为 Forbidden；原键不重执行业务，恢复后仍是原成员。发送计划与 EVENT 同时占用或同时缺失返回 Unknown，恢复后原状态不变。HTTP 多目标及 2 项 Native、发送方 RESULT、CALLBACK、按键 Outbox、预留及混合载荷 Saga 联合切换通过。限 PostgreSQL 指定入口，未替代同一签名候选及性能验收。
 
 DC-05/18/39（`531dcc62`，macOS ARM64 debug HTTP `8bc5b1bd6ea02093d8437778aa5ac72bb3e1a6f0c6d3c35854d6982cc152ec16`）：真实 Neton HTTP、独立 PostgreSQL、MinIO。旧版替换令牌后放行旧响应仍触发语句级 DELETE 序列；修复后序列未调用，新租约不变。空回收、重复领取与缺失释放不发无效写；抑制有效释放后捕获异常仍回滚。嵌套 JOIN 按最终名额核对，延迟改写 pending lane 或提交前替换 worker token 均回滚。Native 兼容 1 项及 20 项、worker fencing、启动 JOIN、状态推进、人工恢复与归档、取消迁移、载荷联合切换和 Checkout 满载专项通过。未替代其他驱动、统一签名候选及发布级性能验收。
