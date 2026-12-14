@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-30/39/40（`12e22244`，macOS ARM64 debug）：真实 Neton HTTP、独立 PostgreSQL。`fa1a5ba1` 在交接提交前被改写原键仍返回 APPLIED，冲突时间被替换仍返回 CONFLICT。修复后延迟改写原键、保留期、冲突时间或目标期限均返回 503 UNKNOWN；序列见证触发，原状态完整回滚。并发交接仅首次生效；命令域按原键查回同一操作，事件域查不到。生产改动后 QUERY 全套通过（`a1b08b9e07e19caac3fa001d0b6b79e03de99684c58a9838e4eec45a7d91ebb9`）；补命令查键夹具后复验交接、跨库交接、终态先到、发送方状态、CALLBACK、多目标投递（`4de445a878c98703342803bfd1a5e2f7e3fce0ff15ae7191d875b172e77376d3`）。其他管理命令及统一候选跨平台和性能验收仍待完成。
+
 DC-05/30/39（`fa1a5ba1`，macOS ARM64 debug `a902edf4a72012b5adb5cd037772877f6d952f2147cb14acb2e3eab8feae7ee7`）：真实 Neton HTTP 与独立 PostgreSQL。`19c2109b` 终态先到仍留下 LEASED，锁等待期间撤权仍确认 200。修复后终态原子交接原回执、保留尝试次数并撤销发送租约；迟到 ACK 不重发，业务只生效一次。首次和重放撤权均拒绝，延迟改写目标整笔回滚。QUERY、RESULT、发送方状态、CALLBACK、HTTP 多目标及终态先到专项通过。其他管理命令和停机竞争未全覆盖，不替代同一签名候选跨平台与性能验收。
 
 DC-05/30/39/40（`19c2109b`，macOS ARM64 debug `d0d2d532b471a052e071d7e26821ec83be7a24a28d37bc2d49fb224ca1af8837`）：真实 Neton HTTP、独立 PostgreSQL。QUERY 的 RECEIVED 独立证据只确认交接，不产生业务终态或 RESULT ACK。在途令牌被替换后旧 worker 不能覆盖；接收截止后原 ACK 仍拒绝，独立原回执并发只写一次，矛盾回执只留首个冲突摘要。锁等待中撤权不写，提交前追踪被改写则整笔回滚。冻结、退役、备用和缺退役证明均不确认；目标激活后接续原操作，重启只轮询原回执，发送一次、业务一次。QUERY、RESULT、发送方状态、HTTP 多目标、CALLBACK 全套及延迟改写专项通过。仅本机专项；其他管理命令与统一候选验收仍待完成。
