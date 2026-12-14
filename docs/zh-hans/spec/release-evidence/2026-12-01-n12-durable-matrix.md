@@ -2,6 +2,8 @@
 
 对照 1.2.0 TODO spec 的故障矩阵。本表不是发布声明：现有证据来自 macOS 原生 Neton 与真实 PostgreSQL，不能替代同一候选版本的 Linux、Windows 及发布级性能验收。「部分」表示已有实测覆盖的子场景，仍不能通过整行门槛；「待验」没有对应的端到端证据。
 
+DC-18/31/39/54（`c4491bc7`，macOS ARM64 debug HTTP `cf4092ed84a423e47b027ef08b679ab756b512a240fc7bc40f88e3ff1efe885b`）：真实 Neton HTTP 与独立 PostgreSQL，两个未启用容量池的实例用不同启动键竞争同一首次绑定，锁等待与序列证明两次尝试；旧版提交两次绑定副作用，新版仅一次，两键均成功且换实例重放结果不变。已登记恢复命令在源库重放不再触发登记插入；固定、动态及双业务表迁移后，取消、恢复、归档原命令重放无登记插入，决定与审计保持不变。启动、补偿、取消迁移、迟到结果与下一跳回归通过。仅本机，不替代全局容量或统一候选验收。
+
 DC-10/29/42/54（`6d7b68e7`，macOS ARM64 debug HTTP `73f22edcb3ecd0e0a07bccbb52f6e53d7252b64151e963c353a22e76bdf944aa`）：真实 Neton HTTP 与独立 PostgreSQL。旧版同键并发仅一个 Saga 却提交两条触发器业务记录；新版只留胜出者，已知键重放和异参冲突均不执行 INSERT。独立应用写入延迟改写 checkpoint 或 intent 时 JOIN 仍返回 409 FENCED 并回滚。启动、版本切换、取消迁移、迟到结果、反向补偿、归档恢复与跨库下一跳回归通过。仅本机，统一候选待验。
 
 DC-33/38/41/54（`5d597706`，macOS ARM64 debug HTTP `367e380d55ca2e4c3e4e9e640228d6dbf00818ecbb7e5db3a7ca874984b23275`）：真实 Neton HTTP、独立 PostgreSQL 和 MinIO。旧版分片引用重放仍触发 INSERT 与 UPDATE OF state；新版普通、直传、分片同 owner 重放保持 ATTACHED，非事务序列证明两条写语句均未执行，原 owner 和版本不变。读租约、上传容量、排空、Saga 联合迁移和混合预留接续回归通过。仅本机，统一签名候选仍待验。
