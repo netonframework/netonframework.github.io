@@ -90,6 +90,8 @@ Create `val handlers = EventHandlers(scope, "history")` and call `bind(EventHand
 
 - If counting fails, roll back its Inbox transaction and retry independently. Replaying committed history reuses its receipt. External effects still need provider idempotency or explicit compensation.
 - Investigate payload conflicts and unknown versions. Retries reuse the original targets and deadlines. Plan a separate backfill for new targets.
-- One destination subscription consumes one identity. Fan-out accepts 2–16 targets. An empty database can admit 2,048 two-target events before all 4,096 permanent slots are used. Compacting acknowledged, expired payloads restores active capacity only. Defer sustained high-volume workloads pending AR-10.
+- One destination subscription consumes one identity. Fan-out accepts 2–16 targets. By default an empty database can admit 2,048 two-target events before all 4,096 permanent slots are used. Compacting acknowledged, expired payloads restores active capacity only. Standalone EVENT stores can explicitly install V084 after V079 under a fenced writer. The retention loop reclaims slots only for complete, confirmed, expired groups. Keys and receipts remain permanent. Use a sealed offline snapshot for migration. Size the hot set and historical storage separately.
+
+With V084, inspect `SELECT * FROM nd_event_capacity`. The occupied and available counts must total 4,096. For manual maintenance call `compactAcknowledged(64)` then `retireAcknowledged(32)`. The second limit counts groups and the return value counts slots. Recovery audit references can pin a group.
 
 The fixture uses real HTTP and two PostgreSQL databases with static discovery, in-memory configuration, simulated IM acknowledgements and in-process transport.
