@@ -1275,6 +1275,10 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 
 - [x] **M1-06 修复 Durable Objects 在中间节点退役时的连接重置**（2026-12-15）。[框架提交 `0f935229`](https://github.com/netonframework/neton/commit/0f935229327f04ad4716d4ebe8d9c2bb8b01191c) 将锁等待设置限定在测试屏障事务，验证两个扫描任务跨过 750 ms 后仍在等待，放行后旧节点返回 `503 UNKNOWN`。本地 66 项通过。[Backend CI #768](https://github.com/netonframework/neton/actions/runs/49380884603) 同一提交最终通过 [HTTP](https://github.com/netonframework/neton/actions/runs/49380884603/job/151999266013)、[Objects](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004121450)、[Result](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004121457)、[Saga](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004122026)、[Uploads](https://github.com/netonframework/neton/actions/runs/49380884603/job/152004121439) 和 [Delivery](https://github.com/netonframework/neton/actions/runs/49380884603/job/152014378956)。HTTP 首次遇到依赖限流，Delivery 快照断言失败后重跑通过，后者单列 M1-07。
 
+- [x] **M1-08 P0 停机与回滚（DC-05、54）**。结算中断后接管只生效一次，外层捕获、锁超时和延迟改写均不留下部分提交。
+- [x] **M1-08 P0 截止时间与迁移（DC-17、42、49）**。过期不盲重发，桥接等待有界，冻结失败不延长排空，目标按原身份接续。[本机验证范围与复验命令](./release-evidence/2026-12-15-m1-p0.md)
+- [ ] **M1-08 其余 19 项**。优先补齐 DC-11、18 的时钟偏移与容量竞争，随后验证 DC-23、45 的磁盘耗尽、断连恢复及 Release 成本。统一候选的跨平台回归仍需单独验收。
+
 M1-02～08 的本地验证和余项见 [M1 验收记录](./release-evidence/2026-12-15-m1.md)。M1-01 依赖基线与 Maven Central 对齐移到发版准备阶段。
 
 ## 13. 稳定性、性能与验收
