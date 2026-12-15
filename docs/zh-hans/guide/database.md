@@ -395,7 +395,6 @@ debug = true
 :::
 
 ::: tip 平台说明
-`neton-database` 没有 `macosX64` 目标——上游驱动 sqlx4k 不发布该 artifact。
 数据库相关开发需要 Apple Silicon、Linux 或 Windows。
 :::
 

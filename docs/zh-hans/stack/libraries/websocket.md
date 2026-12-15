@@ -21,7 +21,7 @@
 | 安全默认 | 握手防攻击上限（`HandshakeLimits`：头部 ≤ 65536 字节、读取 ≤ 512 次、64 次后平均 ≥ 128 字节）、头部 ≤ 124 个；服务端默认拒绝未掩码帧；出站写缓冲有界；协议错误默认不发关闭帧（`sendCloseOnProtocolError = false`，与参考一致） |
 | 参考实现 | tungstenite 0.30.0（提交 7f4aeaf）、tokio-tungstenite 0.30.0（提交 4994a07）；permessage-deflate 参考没有实现，依据 RFC 7692 |
 | 平台（运行过测试） | macOS arm64（kqueue）；Linux x64（epoll、io_uring）；Windows x64（IOCP、WSAPoll）——GitHub Actions CI，`.github/workflows/ci.yml` |
-| 平台（仅编译） | linuxArm64、macosX64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、arm32、x64、x86）：0.2.0 的本地暂存仓库含这 12 个目标的产物（个人机器构建），CI 不编译它们 |
+| 平台（仅编译） | linuxArm64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、arm32、x64、x86）：0.2.0 的本地暂存仓库含这 12 个目标的产物（个人机器构建），CI 不编译它们 |
 
 ## 2. 资源上限
 

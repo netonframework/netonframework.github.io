@@ -25,7 +25,7 @@
 | 与参考的偏离 | `HttpsConnector`：与 hyper-util 相同，ALPN 握手后才知道，尚无连接时的并发请求可能各开一个连接（SPEC §7） |
 | 参考实现 | 角色参照：hyper-rustls（`tls-http`）、tokio-tungstenite 的 TLS 特性（`tls-websocket`）、rustls-native-certs `load_native_certs`（系统信任库）；性能对照目标 tokio-rustls / tokio-openssl（SPEC §5）。**版本与提交未记录（G）** |
 | 平台（运行过测试） | macOS arm64（kqueue）；Linux x64（epoll、io_uring）；Windows x64（IOCP、WSAPoll）——GitHub Actions CI，三个模块的测试 |
-| 平台（仅编译） | linuxArm64、macosX64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、x64）；CI 的 `compile (all targets)` 作业。另：SPEC §6 记录了 0.1 时期在 colima Linux arm64 上的运行（三种驱动配置），不外推到 0.2.0 |
+| 平台（仅编译） | linuxArm64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、x64）；CI 的 `compile (all targets)` 作业。另：SPEC §6 记录了 0.1 时期在 colima Linux arm64 上的运行（三种驱动配置），不外推到 0.2.0 |
 
 ## 2. 资源上限
 

@@ -18,7 +18,7 @@
 | 安全默认（比 hyper 严格，均可配置） | 同时带 Transfer-Encoding 与 Content-Length 的请求 → 400 并关闭（`lenientTeWithCl` 切回 hyper），响应一侧同样报错；单独的 LF 行结束被拒（`allowBareLf`）；请求行 8 KiB（414）；头部段 64 KiB（`maxHeaderSectionSize`，431）；请求体 10 MiB（`maxRequestBodySize`，413）；chunk 大小行 1 KiB、至多 16 位十六进制；trailer 8 KiB；头部读取 10 s、keep-alive 空闲 60 s（hyper 为合一的 30 s）。HTTP/2 服务端的 `handshakeTimeout` / `idleTimeout` / `bodyReadTimeout`（hyper 没有）**默认关闭**。全表见 SPEC §3.9 |
 | 参考实现 | `http` 1.5.0、`httparse` 1.10.1、hyper 1.11.1、`h2` 0.4.19、hyper-util 0.1.20（只取 `server::conn::auto` 与 `client::legacy`）（SPEC §0）。提交号记在维护者本机的 `~/projects/reference/rust/README.md`，不在仓库内 |
 | 平台（运行过测试） | GitHub Actions CI（`.github/workflows/ci.yml`，运行 37926037373，提交 f624b44，全部通过）：macOS arm64（kqueue）1,259 个；Linux x64 epoll 1,260 个、epoll + 回环 TCP 传输 1,260 个、io_uring 1,260 个；Windows x64 IOCP 1,259 个、WSAPoll 1,259 个。每个作业跳过 14 个，均为参考实现自身忽略的用例（`@Ignore` 处均有注释）。Linux 多出的 1 个是只在 `linuxTest` 中的 `UploadTest` |
-| 平台（仅编译） | linuxArm64、macosX64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、arm32、x64、x86）；CI 作业 `compile (all targets)`。Linux arm64 的测试只在本机 Colima 中跑过（SPEC §11 2026-10-01 记录），不计入 |
+| 平台（仅编译） | linuxArm64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、arm32、x64、x86）；CI 作业 `compile (all targets)`。Linux arm64 的测试只在本机 Colima 中跑过（SPEC §11 2026-10-01 记录），不计入 |
 
 **关于仓库中的 `http3` 目录**：`http3/` 与 `http3-interop/` 只含被 `.gitignore`（`build/`）忽略的旧构建输出，没有受版本控制的文件，也不在
 `settings.gradle.kts` 中（只包含 `:http` 与 `:http-bench`）。它们是 HTTP/3 于 2026-09-29 迁到独立仓库（提交 25457c3）之前留下的，与本库无关。

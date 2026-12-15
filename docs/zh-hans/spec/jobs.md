@@ -817,7 +817,6 @@ plugins {
 
 kotlin {
     macosArm64()
-    macosX64()
     linuxX64()
     linuxArm64()
     mingwX64()
@@ -1025,7 +1024,6 @@ mode = "ALL_NODES"                # 每个节点都执行
 | | [ ] lastFireTime、lastDuration、lastResult 正确更新 |
 | | [ ] runCount、failCount 正确累加 |
 | **跨平台** | [ ] macosArm64 编译通过 |
-| | [ ] macosX64 编译通过 |
 | | [ ] linuxX64 编译通过 |
 | | [ ] linuxArm64 编译通过 |
 | | [ ] mingwX64 编译通过 |

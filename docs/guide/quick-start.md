@@ -46,8 +46,6 @@ Neton compiles to a Kotlin/Native binary. The current targets are:
 - **Linux ARM64** — ARM servers (AWS Graviton, Raspberry Pi, …)
 - **Windows x64** — x86_64 via MinGW
 
-`neton-database` has no macOS x64 target, because its driver (sqlx4k) publishes no
-`macosX64` artifact. Every other module builds on Intel Macs.
 :::
 
 ### 1. Create the project
@@ -136,8 +134,7 @@ implementation("com.netonstream:neton-routing")
 The BOM manages framework modules, not independently released libraries such as `neton-ai`.
 
 The optional modules are kept out of `neton` on purpose: they link native libraries (a Rust
-database driver, a Redis client) that Kotlin/Native would otherwise compile into every binary,
-and `neton-database` has no macOS x64 target.
+database driver, a Redis client) that Kotlin/Native would otherwise compile into every binary.
 
 ### 3. Write the configuration
 

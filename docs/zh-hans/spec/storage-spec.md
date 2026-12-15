@@ -160,7 +160,7 @@ interface StorageManager {
 | **P0-3** | AWS Signature V4 | 纯 Kotlin 实现签名算法，不依赖外部 native binding |
 | **P0-4** | 多源配置 | `[[sources]]` 支持多源，StorageManager 按 name 获取 |
 | **P0-5** | StorageComponent 集成 | 遵循 NetonComponent 生命周期，绑定到 NetonContext |
-| **P0-6** | 跨平台支持 | macosArm64/macosX64/linuxX64/linuxArm64/mingwX64 全部编译通过 |
+| **P0-6** | 跨平台支持 | macosArm64/linuxX64/linuxArm64/mingwX64 全部编译通过 |
 
 ---
 
@@ -774,7 +774,6 @@ plugins {
 
 kotlin {
     macosArm64()
-    macosX64()
     linuxX64()
     linuxArm64()
     mingwX64()
@@ -798,7 +797,6 @@ kotlin {
         val nativeMain by creating { dependsOn(commonMain) }
         val posixMain by creating { dependsOn(nativeMain) }
         val macosArm64Main by getting { dependsOn(posixMain) }
-        val macosX64Main by getting { dependsOn(posixMain) }
         val linuxX64Main by getting { dependsOn(posixMain) }
         val linuxArm64Main by getting { dependsOn(posixMain) }
         val mingwX64Main by getting { dependsOn(nativeMain) }

@@ -133,7 +133,7 @@ implementation("com.netonstream:neton-routing")
 BOM 只管理框架模块，不管理 `neton-ai` 等独立发版的库。
 
 可选模块**故意不收进** `neton`：它们带原生库（Rust 数据库驱动、Redis 客户端），Kotlin/Native
-静态链接会把用不到的也编进每个二进制；而且 `neton-database` 没有 macOS x64 目标。
+静态链接会把用不到的也编进每个二进制。
 
 ### 第三步：编写配置文件
 

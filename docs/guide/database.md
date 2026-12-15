@@ -378,8 +378,7 @@ allowed.
 :::
 
 ::: tip Platform note
-`neton-database` has no `macosX64` target, because its driver (sqlx4k) publishes no `macosX64`
-artifact. Database work needs Apple Silicon, Linux or Windows.
+Database work needs Apple Silicon, Linux or Windows.
 :::
 
 ## Creating tables

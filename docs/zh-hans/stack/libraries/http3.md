@@ -19,7 +19,7 @@
 | 安全默认 | 比参考多四项头部校验：重复伪头部、普通字段之后的伪头部、连接相关字段、content-length（并与 DATA 总长核对），均为 H3_MESSAGE_ERROR；Required Insert Count 非 0 或 Base 为负即 QPACK_DECOMPRESSION_FAILED；TLS 无隐式信任库，客户端须给出信任锚（README、`ALPN_H3` 的 KDoc） |
 | 参考实现 | h3 0.0.8 + h3-quinn 0.0.9（quinn 0.11.12 / quinn-proto 0.11.18，SPEC §4 阶段 D）；SPEC 未记录 h3 的提交号 |
 | 平台（运行过测试） | macOS arm64（kqueue）、Linux x64（epoll）、Windows x64（IOCP、WSAPoll）——GitHub Actions CI（`.github/workflows/ci.yml`）；Linux x64 io_uring 只在阶段 C / D 的手工运行中（SPEC §4），不在 CI |
-| 平台（仅编译） | linuxArm64、macosX64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、x64）；无 32 位 Android（quic 不提供） |
+| 平台（仅编译） | linuxArm64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、x64）；无 32 位 Android（quic 不提供） |
 
 ## 2. 资源上限
 

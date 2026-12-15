@@ -366,7 +366,6 @@ JSON v1 的 stdout 只有一个对象。固定字段为 schemaVersion、command�
 ./gradlew :application:linkDebugExecutableMacosArm64
 
 # 其他平台
-./gradlew :application:linkDebugExecutableMacosX64   # macOS x64
 ./gradlew :application:linkDebugExecutableLinuxX64    # Linux x64
 ./gradlew :application:linkDebugExecutableLinuxArm64  # Linux ARM64
 ./gradlew :application:linkDebugExecutableMingwX64    # Windows x64

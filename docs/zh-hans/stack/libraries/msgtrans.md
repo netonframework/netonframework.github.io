@@ -21,7 +21,7 @@
 | 安全默认 | 解压输出上限 16 MiB（解压炸弹）；QUIC 客户端总是验证服务端（信任锚或 `Certificates.system()`），跳过验证只有 `dangerousNoServerVerificationForTestsOnly` |
 | 参考实现 | msgtrans-rust 2.0.0-beta.2（`src/adapters/quic.rs`、`src/adapters/websocket.rs`，SPEC §16、§17） |
 | 平台（运行过测试） | GitHub Actions CI：macOS arm64（kqueue）；Linux x64（epoll、io_uring、poll）；JVM（JDK 17，macOS 与 Linux 作业中的 `:msgtrans:jvmTest`）。三个模块都在 macOS 与 Linux 三种驱动上运行；JVM 只有 `msgtrans` |
-| 平台（仅编译） | macosX64、linuxArm64、iOS（arm64 / 模拟器 / x64）：随发布构建编译，CI 不运行。androidNative 四个目标默认不构建、不发布（`-Pmsgtrans.androidNative=true` 才开启）；README 记录 2026-10-03 在 arm64 模拟器上手工跑过当时的 44 个用例，之后未重跑 |
+| 平台（仅编译） | linuxArm64、iOS（arm64 / 模拟器 / x64）：随发布构建编译，CI 不运行。androidNative 四个目标默认不构建、不发布（`-Pmsgtrans.androidNative=true` 才开启）；README 记录 2026-10-03 在 arm64 模拟器上手工跑过当时的 44 个用例，之后未重跑 |
 | 不支持的平台 | Windows（无目标，CI 注明）；`msgtrans-quic` 与 `msgtrans-websocket` 无 JVM 目标 |
 
 ## 2. 资源上限

@@ -23,7 +23,7 @@ io 是 I/O 底座（反应器、TCP、UDP 数据报层、计时器、缓冲、�
 | 参考实现 | 架构与性能参考：geario（ntex 网络层的单 crate 提取，本地 `~/projects/Neton/geario`，**未记录固定提交**）；API 对照：tokio（`net::lookup_host`、`peer_addr`）；数据报层：quinn-udp（随 quinn 0.11.12 标签，提交 eaec0db，`src/unix.rs`、`windows.rs`、`tests/tests.rs`） |
 | 工具链 | Kotlin 2.4.20，构建脚本拒绝更低版本（SPEC §34）；native 产物为 klib，使用者须以 2.4.20 或更高版本编译；JVM 产物字节码 1.8、只用 Android API 21 已有的接口 |
 | 平台（运行过测试） | GitHub Actions：macOS arm64（kqueue、poll）、Linux x64（epoll、poll、io_uring）、Windows x64（IOCP、WSAPoll）、JVM（Linux、macOS、Windows）。见 §5 |
-| 平台（CI 仅编译） | linuxArm64、macosX64、iOS（arm64 / 模拟器 arm64 / x64）、androidNative（arm64、arm32、x64、x86）；另链接 mingwX64 与 androidNativeArm64 的测试二进制。本地运行过但不针对 0.3.3 的记录：linuxArm64（Colima，SPEC §32，157/157）、iOS 模拟器（README，2026-10-03）、Android Pixel_9 模拟器（TODO.md §20，33 用例时期） |
+| 平台（CI 仅编译） | linuxArm64、iOS（arm64 / 模拟器 arm64 / x64）、androidNative（arm64、arm32、x64、x86）；另链接 mingwX64 与 androidNativeArm64 的测试二进制。本地运行过但不针对 0.3.3 的记录：linuxArm64（Colima，SPEC §32，157/157）、iOS 模拟器（README，2026-10-03）、Android Pixel_9 模拟器（TODO.md §20，33 用例时期） |
 
 ## 2. 资源上限
 

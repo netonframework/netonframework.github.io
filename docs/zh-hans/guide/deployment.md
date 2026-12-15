@@ -231,7 +231,6 @@ levels = "ALL"
 | **macOS ARM64** | `macosArm64` | 完全支持 | Apple Silicon（M1/M2/M3/M4） |
 | **Linux x64** | `linuxX64` | 完全支持 | x86_64 架构服务器 |
 | **Linux ARM64** | `linuxArm64` | 完全支持 | ARM 架构服务器（AWS Graviton、树莓派等） |
-| **macOS x64** | `macosX64` | 除 `neton-database` 外支持 | 上游驱动 sqlx4k 不发布 `macosX64` artifact |
 | **Windows x64** | `mingwX64` | 完全支持 | x86_64 架构，基于 MinGW |
 | **Windows ARM64** | — | 不支持 | Kotlin/Native 尚未提供 `mingwArm64` 目标 |
 

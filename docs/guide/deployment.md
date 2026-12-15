@@ -221,7 +221,6 @@ levels = "ALL"
 | Platform | Target | Status | Notes |
 |---|---|---|---|
 | **macOS ARM64** | `macosArm64` | Supported | Apple Silicon (M1/M2/M3/M4) |
-| **macOS x64** | `macosX64` | Supported except `neton-database` | Its driver, sqlx4k, publishes no `macosX64` artifact |
 | **Linux x64** | `linuxX64` | Supported | x86_64 servers |
 | **Linux ARM64** | `linuxArm64` | Supported | ARM servers: AWS Graviton, Raspberry Pi |
 | **Windows x64** | `mingwX64` | Supported | x86_64 via MinGW |

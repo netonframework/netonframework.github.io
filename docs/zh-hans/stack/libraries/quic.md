@@ -18,7 +18,7 @@
 | 安全默认 | 没有隐式信任库，客户端必须给出信任锚（`Certificates.system()` 显式取系统根）；无信任锚的模式只有 `dangerousNoServerVerificationForTestsOnly`；只开放 TLS 1.3 与上述三个套件 |
 | 参考实现 | quinn 0.11.12 / quinn-proto 0.11.18 / quinn-udp（SPEC §0） |
 | 平台（运行过测试） | macOS arm64（kqueue）；Linux x64（epoll、io_uring）；Windows x64（IOCP、WSAPoll）——均在 GitHub Actions CI |
-| 平台（仅编译） | linuxArm64、macosX64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、x64） |
+| 平台（仅编译） | linuxArm64、iOS（arm64 / 模拟器 / x64）、androidNative（arm64、x64） |
 
 ## 2. 资源上限
 
