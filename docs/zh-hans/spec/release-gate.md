@@ -125,6 +125,11 @@ evidence that it passed.
    driver imports, and changed no-op generated output. Logs, source revision, target and
    stage results are retained even on failure. These tests complement, not replace, KSP
    diagnostics and module/controller contract tests.
+   A clean POSIX invocation may retry a verified Maven Central GET/HEAD 429 during
+   dependency resolution before Gradle reports its first task. Preserve the attempt logs.
+   Never retry no-op, add, modify or delete within an incremental run. The ARM64 execution
+   job checks its own evidence when another host fails. The overall matrix still requires
+   all hosts. Missing or invalid ARM64 evidence fails the native job.
 3. **Full native reference runtime.** Run the release reference build, migration and two-cycle
    resource-release contract on macOS, Linux and Windows. Windows must use a documented native
    graceful console-control mechanism; `TerminateProcess`/forced termination is never graceful
@@ -260,6 +265,17 @@ keeps the expanded gates and their failed intermediate candidates separate from 
   stability; investigate missing or concurrently rewritten native library artifacts explicitly.
 - Retain failures as failures. Missing credentials, unavailable runners, skipped tests or an unbuilt
   service dependency mean the corresponding gate is unverified, never implicitly passed.
+
+### Durable upload recovery (1.2.0)
+
+The Linux upload shard uses the same SHA-256-verified archive as the other Durable
+shards. Run the bundled Native test executable with the exact multipart and direct
+upload filters. Neither test may rebuild or resolve dependencies in the shard.
+Require a successful process and the respective NETON_PAYLOAD_MULTIPART_MINIO_EXECUTED
+or NETON_PAYLOAD_EXTERNAL_MINIO_EXECUTED marker from that invocation. The direct
+upload broker must also handle the expected request sequence. Keep the SIGKILL,
+recovery, cancellation, database receipt and independent MinIO checks. Local Gradle
+entry points remain available when no prebuilt executable is supplied.
 
 ## Baseline rule
 
