@@ -1,6 +1,6 @@
 # Neton HTTP 规范
 
-> 1.2.0 候选设计见 [Neton Doc](./doc.md)。按最终挂载、绑定与安全策略生成 HTTP 文档，保留显式排除记录。
+> 1.2.0 源码预览见 [Neton Doc](./doc.md)。按最终挂载、绑定与安全策略生成 HTTP 文档，保留显式排除记录。
 
 > 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。出站调用使用普通 Kotlin 类和共享 ServiceEndpoint。连接、并发与超时按逻辑服务管理。入站路由和权限检查保持独立。
 

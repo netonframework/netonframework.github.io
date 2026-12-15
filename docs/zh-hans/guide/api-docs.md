@@ -1,8 +1,20 @@
 # 用 doc 声明 API 文档
 
-::: warning 1.2.0 候选设计
-下面的代码用于评审。目前框架只有内部 HTTP 契约导出能力，尚未发布 `neton-doc`、`doc()`、文档注解和 Scalar 页面。现有应用请继续使用[路由与控制器](./routing.md)。
+::: warning 1.2.0 源码预览
+目前仅支持源码工程，尚未发布 Maven 依赖。使用同一版本的 Core、HTTP、KSP 和 Doc。在生产与环境缺失时不会挂载在线文档。
 :::
+
+在应用中引入可选模块。在提供 Controller 的每个源码模块都开启 KSP 契约生成。已有 HTTP 路由注解保持原样。
+
+```kotlin
+kotlin.sourceSets.commonMain.dependencies {
+    implementation(project(":neton-doc"))
+}
+ksp {
+    arg("neton.contractMetadata", "true")
+    // arg("neton.doc.includeKDoc", "true")
+}
+```
 
 ## 从默认值开始
 
@@ -17,7 +29,7 @@ fun main(args: Array<String>) = Neton.run(args) {
 }
 ```
 
-应用名称和版本来自构建元数据。缺少其中一项时，在同一个启动块中用以下配置替换 `doc()`。
+应用名称和版本读取 application.conf 中的 `application.name` 与 `application.version`。缺少其中一项时，在同一个启动块中用以下配置替换 `doc()`。
 
 ```kotlin
 doc {
@@ -44,7 +56,7 @@ doc {
 
 ## 让路由提供结构，让注解补充语义
 
-先声明普通 Controller。KSP 从真实挂载路径、参数绑定和序列化描述生成结构，方法 KDoc 提供摘要。
+先声明普通 Controller。KSP 从真实挂载路径、参数绑定和序列化描述生成结构，默认不公开 KDoc。
 
 ```kotlin
 @Controller("/players")
@@ -55,7 +67,7 @@ class PlayerController(private val logic: PlayerLogic) {
 }
 ```
 
-有分组、稳定操作 ID 或额外错误响应时，可将上例改为以下形式。假设业务层已经把角色缺失映射为 HTTP 404。
+需要分组、稳定操作 ID 或成功响应说明时，可将上例改为以下形式。
 
 ```kotlin
 import kotlinx.serialization.Serializable
@@ -64,30 +76,55 @@ import neton.core.annotations.Get
 import neton.core.annotations.PathVariable
 import neton.doc.annotations.*
 
+@ApiModel("角色信息")
 @Serializable
 data class PlayerInfo(
-    @Description("角色编号") val id: String,
-    @Description("显示名称") val name: String
+    @ApiField("角色编号") val id: String,
+    @ApiField("显示名称") val name: String
 )
 
 @Controller("/players")
-@Tag("角色管理")
+@ApiTag("角色管理")
 class PlayerController(private val logic: PlayerLogic) {
     @Get("/{id}")
-    @Operation("查询角色信息", id = "players.get")
-    @Response(404, "角色不存在")
+    @ApiOperation("查询角色信息", id = "players.get")
+    @ApiResponse(200, "角色详情", PlayerInfo::class)
     suspend fun detail(@PathVariable id: String): PlayerInfo = logic.detail(id)
 
-    @Hidden
+    @ApiHidden
     @Get("/internal/count")
     suspend fun count(): Int = logic.count()
 }
 ```
 
-显式描述优先于 KDoc。`@Response` 只记录实际响应，`@Hidden` 仅控制可见性，内部接口仍需独立授权。运行时校验、字段别名和认证要求由应用决定。
+显式描述优先于 KDoc。`@ApiResponse` 只记录实际响应，`@ApiHidden` 仅控制可见性，内部接口仍需独立授权。运行时校验、字段别名和认证要求由应用决定。
 
-## 选择发布方式
+## 在构建阶段生成文档
 
-生产和未识别环境默认关闭文档路由。可以只在构建阶段生成静态文档和兼容性报告，部署时省略 `doc()`。如需在线发布，应显式启用受保护的路由组，同时保护页面、静态资源和 JSON。无法准确描述的路由须补充可验证的契约，或明确记录排除原因。
+下面是无鉴权、默认挂载的单应用示例。把它放在专用导出入口，输出重定向至 export.jsonl。多模块应用须传入全部支持契约贡献的模块并核对最终挂载、安全配置及路由清单。未知响应状态和未验证的绑定会阻止导出。
+
+```kotlin
+import neton.core.generated.GeneratedInitializer
+import neton.doc.exportDoc
+
+fun exportApi() {
+    val result = exportDoc(listOf(GeneratedInitializer)) {
+        title = "MMORPG Server API"
+        version = "1.0.0"
+    }
+    println(result.document)
+    println(result.coverage)
+}
+```
+
+```bash
+python3 tools/ci/neton_doc.py export.jsonl build/reference
+```
+
+脚本通过 npm 获取固定版本的 Scalar 1.88.0 并校验 SHA-256。离线时传 `--archive /path/to/scalar-api-reference-1.88.0.tgz`。只发布 `build/reference/public/`，用 HTTP 静态服务打开页面。在线开发需将其中的 `doc-assets/` 放在应用工作目录，再显式指定 `NETON_ENV=dev` 启动。页面和脚本使用同一监听器，不依赖外部 CDN。
+
+传 `--baseline old/openapi.json` 比较结构摘要。report.json 将结构变化标为 review-required，缺少基线标为 no-baseline。它含隐藏路径和原因，请仅在构建环境保留。该报告无法替代发布兼容性审查。
+
+支付验收工程使用 `@Query("ref_id") @ApiField("业务编号", example = "1") id: Long`。缺失或非法值通过框架校验返回 HTTP 400，可用 `@ApiResponse(400, "业务编号缺失或格式错误")` 记录。批量查询用 `@Query ids: List<Long>`，请求格式为 `?ids=1&ids=2`。业务自定义 404 映射仍待支持。
 
 [查看设计规范与验收清单](https://github.com/netonframework/netonframework.github.io/blob/main/docs/zh-hans/spec/doc.md)

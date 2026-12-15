@@ -1,6 +1,6 @@
 # Neton Routing 规范 v1
 
-> 1.2.0 候选设计见 [Neton Doc](./doc.md)。按最终挂载、绑定与安全策略生成 HTTP 文档，保留显式排除记录。
+> 1.2.0 源码预览见 [Neton Doc](./doc.md)。按最终挂载、绑定与安全策略生成 HTTP 文档，保留显式排除记录。
 
 > **定位**：描述 Neton 路由系统的目录/包约定、routing.conf 结构、路由组识别与 Security 集成。与 [Neton-Core-Spec v1](./core.md)、[Neton-Security-Spec v1](./security.md) 及 Config v1.1、Logging、KSP 路由元数据一致。
 >

@@ -1,8 +1,20 @@
 # API documentation with doc
 
-::: warning 1.2.0 proposal
-These examples describe a proposed API. Neton has an internal HTTP contract exporter. The `neton-doc` module, `doc()`, documentation annotations and Scalar UI are pending. Use the existing [routing guide](./routing.md) for current applications.
+::: warning 1.2.0 source preview
+Use matching Core, HTTP, KSP and Doc sources. The module is unpublished. Production and unspecified environments do not serve online docs.
 :::
+
+Add the optional project dependency to the application. Enable contract generation in each controller module. Existing HTTP annotations stay unchanged.
+
+```kotlin
+kotlin.sourceSets.commonMain.dependencies {
+    implementation(project(":neton-doc"))
+}
+ksp {
+    arg("neton.contractMetadata", "true")
+    // arg("neton.doc.includeKDoc", "true")
+}
+```
 
 ## Start with defaults
 
@@ -17,7 +29,7 @@ fun main(args: Array<String>) = Neton.run(args) {
 }
 ```
 
-The build supplies the application name and version. If either is missing, replace `doc()` in the same launch block with explicit values.
+Defaults come from `application.name` and `application.version` in application.conf. If either is missing, replace `doc()` in the same launch block with explicit values.
 
 ```kotlin
 doc {
@@ -44,7 +56,7 @@ Choose one configuration. Scalar automatically follows the JSON path. OpenAPI ex
 
 ## Add meaning to the route
 
-Start with an ordinary controller. KSP contributes the route bindings and serialization descriptors. The assembled contract uses the final mounted path. Method KDoc supplies the summary.
+Start with an ordinary controller. KSP contributes the route bindings and serialization descriptors. The assembled contract uses the final mounted path. KDoc is private by default.
 
 ```kotlin
 @Controller("/players")
@@ -55,7 +67,7 @@ class PlayerController(private val logic: PlayerLogic) {
 }
 ```
 
-For grouping, stable IDs or additional error responses, replace the example above with this version. It assumes that a missing player already maps to HTTP 404.
+For grouping, stable IDs and a success description, use the following example.
 
 ```kotlin
 import kotlinx.serialization.Serializable
@@ -64,30 +76,55 @@ import neton.core.annotations.Get
 import neton.core.annotations.PathVariable
 import neton.doc.annotations.*
 
+@ApiModel("Player information")
 @Serializable
 data class PlayerInfo(
-    @Description("Player ID") val id: String,
-    @Description("Display name") val name: String
+    @ApiField("Player ID") val id: String,
+    @ApiField("Display name") val name: String
 )
 
 @Controller("/players")
-@Tag("Players")
+@ApiTag("Players")
 class PlayerController(private val logic: PlayerLogic) {
     @Get("/{id}")
-    @Operation("Look up a player", id = "players.get")
-    @Response(404, "Player not found")
+    @ApiOperation("Look up a player", id = "players.get")
+    @ApiResponse(200, "Player details", PlayerInfo::class)
     suspend fun detail(@PathVariable id: String): PlayerInfo = logic.detail(id)
 
-    @Hidden
+    @ApiHidden
     @Get("/internal/count")
     suspend fun count(): Int = logic.count()
 }
 ```
 
-Explicit descriptions take priority over KDoc. `@Response` documents an actual outcome. `@Hidden` only affects documentation visibility. Internal routes still require authorization. The application controls validation, serialized names and authentication.
+Explicit descriptions take priority over KDoc. `@ApiResponse` documents an actual outcome. `@ApiHidden` only affects documentation visibility. Internal routes still require authorization. The application controls validation, serialized names and authentication.
 
-## Choose how to publish
+## Build static documentation
 
-Production and unknown environments leave documentation routes disabled by default. Generate static files and a compatibility report during the build and omit `doc()` at deployment. For online publication, explicitly protect the page, assets and JSON together. Supply a verifiable contract or a recorded exclusion for any route the generator cannot describe.
+This example uses one application, default mounts and no authentication. Run it from an export entry point and redirect stdout to export.jsonl. Include every contributing module and verify the resolved mounts, security and route inventory. Unsupported status codes and unverified bindings block export.
+
+```kotlin
+import neton.core.generated.GeneratedInitializer
+import neton.doc.exportDoc
+
+fun exportApi() {
+    val result = exportDoc(listOf(GeneratedInitializer)) {
+        title = "MMORPG Server API"
+        version = "1.0.0"
+    }
+    println(result.document)
+    println(result.coverage)
+}
+```
+
+```bash
+python3 tools/ci/neton_doc.py export.jsonl build/reference
+```
+
+The packager verifies the pinned Scalar 1.88.0 npm archive with SHA-256. Supply `--archive /path/to/scalar-api-reference-1.88.0.tgz` for offline use. Serve only `build/reference/public/` over HTTP. For online development, copy its `doc-assets/` into the application working directory and launch with `NETON_ENV=dev`. No CDN is required.
+
+Use `--baseline old/openapi.json` to compare structural digests. Keep report.json private because it records hidden paths and reasons. A change requires review. The report alone cannot establish compatibility.
+
+The payment fixture uses `@Query("ref_id") @ApiField("Reference", example = "1") id: Long`. Missing or invalid numbers result in HTTP 400, documented with `@ApiResponse(400, "Invalid reference")`. Batch queries use `@Query ids: List<Long>` with `?ids=1&ids=2`. Custom 404 mappings are pending.
 
 [Design and acceptance checklist (Chinese)](https://github.com/netonframework/netonframework.github.io/blob/main/docs/zh-hans/spec/doc.md)

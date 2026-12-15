@@ -1,10 +1,10 @@
 # Neton Doc · API 契约与文档服务
 
-> 1.2.0 · N12-03 · 候选设计，尚未发布。本文定义公共入口和模块职责。[路线图 §11.3.1](./roadmap-1.2.0.md) 继续约束 HTTP 映射、构建摘要、兼容性和 OA-01～28 验收。[用法与示例](../guide/api-docs.md)
+> 1.2.0 · N12-03 · 源码预览，尚未发布。本文定义公共入口和模块职责。[路线图 §11.3.1](./roadmap-1.2.0.md) 继续约束 HTTP 映射、构建摘要、兼容性和 OA-01～28 验收。[用法与示例](../guide/api-docs.md)
 
 ## 1. 现状与目标
 
-框架 `82393362` 已有 KSP Controller 元数据、`neton-http` 内部的 `OpenApiProfile`、`assembleOpenApi` 和 OpenAPI 3.2.1 渲染器。当前自动映射只接受部分绑定，例如无默认值的字符串路径、Header 和 Cookie 参数。Query 绑定尚未验证，控制器自动响应映射只构造 200。内部导出成功不代表所有 HTTP 接口均可描述。
+框架从 `5bbd4fde` 的 HTTP 契约导出器演进。旧 ControllerWireMetadata 保持兼容，新版生成的 ControllerWireV2 额外提供说明和绑定信息。在线和离线共享 HTTP 的挂载解析、鉴权检查、schema 生成与 OpenAPI 3.2.1 渲染。未开启契约生成的应用仍可独立链接。
 
 本设计新增可选模块 `neton-doc`，统一入口为 `doc()` 和 `doc { }`。配置文档时无需选择协议格式。OpenAPI 是首个 HTTP 导出器，Scalar 是首个交互界面。两者分别消费契约模型和已导出文档。应用仍以真实路由、DTO、序列化与运行策略为权威来源。
 
@@ -27,8 +27,8 @@ fun main(args: Array<String>) = Neton.run(args) {
 | 调用 | 约定 |
 |---|---|
 | 未调用 `doc` | 无文档路由、扫描、后台任务或 UI 资源加载。仍可单独构建静态产物 |
-| `doc()` 或 `doc {}` | 使用应用名称和版本。默认生成 OpenAPI JSON，并选择 Scalar 展示 |
-| `doc { title = …; version = … }` | 逐项覆盖构建元数据。`description` 可选。无法解析非空名称或版本时构建失败并提示显式填写 |
+| `doc()` 或 `doc {}` | 使用应用配置 application.name 和 application.version。默认生成 OpenAPI JSON，并选择 Scalar 展示 |
+| `doc { title = …; version = … }` | 逐项覆盖应用配置。`description` 可选。无法解析非空名称或版本时构建失败并提示显式填写 |
 | `openApi { path = … }` 和 `scalar { path = … }` | 只在 `doc` 内配置。默认路径分别为 `/openapi.json` 和 `/docs`。修改 JSON 路径后 UI 自动跟随 |
 
 `version` 是业务 API 版本，独立于框架版本和导出格式版本。每个应用只装配一次 `doc`。首版不提供顶层 `openApi {}` 别名。`doc` 不隐式启动 HTTP 监听器。离线导出不需要运行服务器。
@@ -60,24 +60,34 @@ Controller + DTO + KDoc → neton-ksp → 模块契约片段 ┐
 
 ## 4. 可选注解
 
-包名 `neton.doc.annotations`。无文档注解时，对于能验证的路由仍产生可用契约。以下签名为设计草案。
+包名 `neton.doc.annotations`。无文档注解时，对于能验证的路由仍产生可用契约。保留六个 Api 前缀名称，不提供短名别名。绑定注解保持不变。ApiField.example 必须能按实际类型校验，ApiHidden 可记录排除原因。
 
 | 用法 | 位置与规则 |
 |---|---|
-| `@Tag("角色管理")` | Controller 分组，按路由组、类、操作顺序合并标签并稳定去重 |
-| `@Operation("查询角色", id = "players.get", description = "…", tags = ["角色"])` | 方法。首参数为 summary，其余可选。缺省 ID 从稳定挂载身份派生，显式 ID 冲突时拒绝构建 |
-| `@Description("角色编号")` | 已绑定参数、可序列化属性及对应构造参数。按最终 wire 字段合并，冲突报告两处来源 |
-| `@Response(404, "角色不存在")` | HTTP 方法，可重复。可选 `body = ErrorView::class` 补充可证明的响应类型。缺省沿用真实错误映射，不能凭空生成错误体 |
-| `@Hidden` | Controller 或方法。从选定受众文档排除并保留来源及原因。类级隐藏覆盖方法。运行时路由与授权不变 |
+| `@ApiTag("角色管理")` | Controller 分组，按类、操作顺序合并标签并稳定去重，路由组用于决定挂载位置 |
+| `@ApiOperation("查询角色", id = "players.get", description = "…", tags = ["角色"])` | 方法。首参数为 summary，其余可选。缺省 ID 从稳定挂载身份派生，显式 ID 冲突时拒绝构建 |
+| `@ApiModel("角色信息")` | DTO 或枚举说明，不改变 schema 身份与传输格式 |
+| `@ApiField("角色编号")` | 已绑定参数、可序列化属性、枚举成员及对应构造参数。按最终 wire 字段合并，冲突报告两处来源 |
+| `@ApiResponse(400, "请求参数错误")` | HTTP 方法，可重复。200 可选 `body = PlayerInfo::class` 核对实际返回类型，400 沿用框架错误体。当前支持成功 200 和可证明的参数校验 400，其他状态拒绝导出 |
+| `@ApiHidden` | Controller 或方法。从选定受众文档排除并保留来源及原因。类级隐藏覆盖方法。运行时路由与授权不变 |
 
-非空显式说明优先于 KDoc。方法首段补摘要，余文补描述，`@param` 与 `@property` 补字段说明。缺失时保留结构，不编造业务意图。`@Deprecated` 表示弃用。`@SerialName` 决定传输名称，`@Transient` 不导出。文档注解无权调整绑定、校验、鉴权、响应码或媒体类型。路径和类型不重复声明。对有泛型或自定义序列化的响应，类型令牌不足时要求经过验证的显式映射。
+KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=true` 后才允许回退，非空显式说明优先。方法首段补摘要，余文补描述，`@param` 与 `@property` 补字段说明。缺失时保留结构，不编造业务意图。`@Deprecated` 表示弃用。`@SerialName` 决定传输名称，`@Transient` 不导出。文档注解无权调整绑定、校验、鉴权、响应码或媒体类型。路径和类型不重复声明。对有泛型或自定义序列化的响应，类型令牌不足时要求经过验证的显式映射。
 
-## 5. 发布与验收 TODO
+## 5. 当前实现边界与验收
 
-以下全部为待完成项。已有内部测试可复用，不能据此勾选公共 API 验收。
+2026-12-15 本地源码验证。模块尚未发布到 Maven，以下结果只覆盖列出的配置。
 
-- [ ] DOC-01 建立模块与统一契约模型。旧 HTTP 样本与新适配器输出等价。无 Doc 的 Native 程序可以独立链接。
-- [ ] DOC-02 生成五种注解和 KDoc 元数据。验证无注解、同名第三方注解、别名、重复冲突、跨模块、增量删除与缓存恢复。只改说明时文档摘要变化，运行契约摘要保持不变。
-- [ ] DOC-03 实现离线导出。每个目标和部署配置下的最终路由必须恰好归入已导出或显式排除清单。无法推导的动态路由、Query、默认值、校验及多响应须验证映射或阻止该配置发布。产出 `openapi.json`、静态文档、兼容性报告与构建摘要。
-- [ ] DOC-04 验证默认值、路径覆盖、挂载前缀、路由冲突和停机释放。生产及环境缺失时检查页面与 JSON 均不可访问。在线内容与同一配置的静态文件逐字节相同。
-- [ ] DOC-05 运行 OA-01～28，使用外部校验器及真实生成客户端验证请求、成功与错误响应。补齐 macOS ARM64 和 Linux x64 的示例编译、联测、版本记录与迁移说明，之后再将指南改标为可用。
+| 项目 | 可复现的结果 | 仍需验收 |
+|---|---|---|
+| DOC-01 | `neton-doc` 依赖 HTTP 和 Core，复用注册表与渲染器。离线只调用 ContractRouteContributor，不执行模块初始化、构造器和 handler。旧 HTTP 样本的外部客户端和 link inventory 检查通过 | 跨协议与 typed DSL 贡献仍按 §11.3.1 跟进 |
+| DOC-02 | 六注解、显式 ID、SerialName、字段说明、隐藏原因、重复状态检查。KDoc 开关切换后，摘要和参数说明按预期变化，关闭后恢复相同字节，结构摘要相同。支付工程临时副本验证第三方同名注解、属性冲突、响应类型错误、增删 Controller 和缓存恢复 | 跨模块、跨目标删除和缓存恢复矩阵 |
+| DOC-03 | 生成两行 JSON，首行是文档，次行是私有覆盖记录。打包脚本输出静态页面、本地资源、兼容性初筛与摘要 | 依赖图绑定与完整兼容性分类仍需独立发布门禁。未贡献的动态 DSL 无法通过离线扫描发现 |
+| DOC-04 | macOS ARM64 实测显式 dev、缺省、prod、未知环境和路径覆盖。检查 JSON、页面与脚本，隐藏业务路由可独立请求。挂载冲突与未解析安全策略拒绝导出。Chromium 静态页面可见支付操作，加载时无外部请求，AI、客户端与执行按钮关闭 | 停机后的资源回收指标和受保护生产发布；本版生产始终关闭 |
+| DOC-05 | neton-application/tests/typed 编译支付模块 bc65181d 的 moneyDeliveryOf 并加载真实 PostgreSQL schema。Redocly 2.84.0 校验和生成客户端，TypeScript 5.9.3 strict 编译，真实 HTTP 验证单笔、批量、错误和别名 | Doc 测试源码已交叉编译到 Linux x64、Linux ARM64、MinGW x64。支付联测仅在 macOS ARM64 运行。OA-01～28 逐项证据仍需补齐 |
+
+### 映射规则
+
+- `@Query("ref_id") id: Long` 的传输名是 ref_id。支持 String、Boolean、Int、Long 和重复键 List，数组用 form/explode。单值读取首值，空白视为缺失。不可空且无缺省的必填数字缺失或格式错误返回 400；可空与有缺省值的参数继续使用原转换器的行为。无法证明的默认值、类型和绑定会阻止导出。
+- 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
+- 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的 ValidationException 映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
+- 静态发布只部署 public 目录。report.json 含私有路径和排除原因。只有来自同一目标、同一挂载与安全配置的结果才可比较。结构摘要用于比较 OpenAPI 结构，不能证明二进制、运行期中间件和依赖图一致。完整发布继续使用 openapi_bundle.py 与 Gradle link inventory。
