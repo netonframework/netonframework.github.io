@@ -42,3 +42,7 @@ For a framework bug required by a consumer task, isolate the framework fix and c
 - 使用方式见 docs/zh-hans/guide/typed-business.md，规范和证据见 docs/zh-hans/spec/typed-architecture.md。
 - 声明与注入查 BusinessContracts.kt、ConfigRef.kt、BusinessProcessor.kt 和 EventRegistration.kt。出站复用 ServiceClients.kt 与 ServiceEndpoint.kt。@Handler 限 Net 分发，可靠订阅使用类级 @EventHandler。
 - 事务和重投查 DurableEvents.kt、KeyedOutbox.kt、OutboxFanOut.kt 与 OutboxRetention.kt。跨仓验收见 neton-application/tests/typed/check.sh。
+
+## API documentation (1.2.0 proposal)
+
+See docs/zh-hans/spec/doc.md and roadmap-1.2.0.md §11.3.1 for DOC-01–05 and OA-01–28. Check the target revision before suggesting `neton-doc`, `doc()` or `neton.doc.annotations`. Internal OpenApiProfile and assembleOpenApi alone do not establish public DSL support.

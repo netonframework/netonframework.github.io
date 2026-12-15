@@ -1,5 +1,7 @@
 # Neton HTTP 规范
 
+> 1.2.0 候选设计见 [Neton Doc](./doc.md)。按最终挂载、绑定与安全策略生成 HTTP 文档，保留显式排除记录。
+
 > 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。出站调用使用普通 Kotlin 类和共享 ServiceEndpoint。连接、并发与超时按逻辑服务管理。入站路由和权限检查保持独立。
 
 > **定位**：描述 Neton HTTP 抽象层的架构、生命周期与实现边界。与 Neton-Core-Spec 第六、七节一致，并落地 neton-core（抽象）与 neton-http（实现）的职责划分。

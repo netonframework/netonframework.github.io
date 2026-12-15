@@ -1,5 +1,7 @@
 # Routing and controllers
 
+> 1.2.0 proposal · [API documentation with doc](./api-docs.md)
+
 This chapter covers Neton's routing system: annotated controllers, HTTP method annotations, route
 groups and mounting, and the routing DSL.
 

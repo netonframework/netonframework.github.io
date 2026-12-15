@@ -972,6 +972,14 @@ AI gateway 的模型路由、计费和协议转换是业务产品，不等于通
 
 #### 11.3.1 OpenAPI 与少量语义注解（P0，候选设计）
 
+**N12-03 入口与实施清单** · [Neton Doc 规范](./doc.md) · [调用示例](../guide/api-docs.md)
+
+应用通过 `doc()` 或 `doc { }` 使用可选模块 `neton-doc`。内部统一契约模型保留协议差异，`openApi { }` 只配置 HTTP 导出器，`scalar { }` 只配置交互页面。以下工作与 OA-01～28 一起验收。
+
+- [ ] DOC-01～02 模型、模块边界、无注解推导、五项可选注解与 KDoc 合并。
+- [ ] DOC-03 静态产物、兼容性报告与真实挂载覆盖检查。
+- [ ] DOC-04～05 在线路由安全默认值、Scalar 资源、生成客户端和跨平台回归。
+
 **结论：支持，目标是可执行、可追溯的 HTTP 契约，不是为每个字段再写一遍 Swagger 注解。** OpenAPI 可供人和工具理解 HTTP 接口；对于 AI 编程，生成文档、客户端、请求样例和兼容性检查比增加 DSL 更有价值。它不自动证明业务正确，也不授予 AI 调用权限。2026-11-26 核对[官方最新正式规范](https://spec.openapis.org/oas/latest.html)为 [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html)。Neton 1.2.0 仅支持这一版的下列核心范围，导入/导出均不做 2.x、3.0、3.1 或 3.2.0 兼容/自动降级。构建锁定规范与工具链版本，不在每次构建联网追随 latest；后续正式版通过显式规范升级更新，不影响构建可复现性。
 
 **核心范围：** 这是 Neton 的实现范围，不冒称 OpenAPI 官方存在单独的“Core 认证”。输出 `openapi: 3.2.1`，支持 Info、Servers（显式配置）、Paths/Operation、Parameters、RequestBody、Responses、Components/Schemas、SecuritySchemes/SecurityRequirement、描述/标签/弃用与本地引用。请求/响应覆盖实际已声明支持的 HTTP 方法、JSON、普通文本和空 body；参数的标量/数组编码须与真实 binder 的 style/explode 等行为一致。schema 以该版默认 JSON Schema 方言为基础，支持对象、数组、映射、标量、枚举、required、null 联合、已验证可等价映射的约束和本地递归引用；泛型展开为稳定命名的具体实例，不任意把未知类型放宽为对象。OAS 格式允许不等于生成器承诺支持全部 JSON Schema 词汇。
@@ -986,28 +994,28 @@ AI gateway 的模型路由、计费和协议转换是业务产品，不等于通
 
 | 信息 | 权威来源 | 不允许的做法 |
 |---|---|---|
-| 方法、路径、参数位置、wire 名称 | 实际路由与绑定规则；路径/查询别名必须一致 | ApiOperation 再声明一份不同路径 |
+| 方法、路径、参数位置、wire 名称 | 实际路由与绑定规则；路径/查询别名必须一致 | Operation 再声明一份不同路径 |
 | 请求/响应结构 | serializer 描述、SerialName、泛型实参、可空/缺省规则及实际响应包装策略 | 仅用 Kotlin 属性名猜 JSON，或把可空当可省略 |
 | 输入约束 | 已安装并真实执行的 validation 规则 | 只在文档声明 Min，却不执行校验；不能等价映射时静默近似 |
 | 安全要求 | 路由组最终装配、安全声明和显式 scheme 映射 | 文档注解绕过 RequireAuth，或暴露内部角色/权限清单 |
-| 人类/AI 可读意图 | 可选 ApiOperation/ApiField 描述、标签、脱敏 examples、弃用原因 | 从函数名自动编造业务语义或真实用户样例 |
-| 状态码与错误 | 实际响应类型/全局错误映射，无法推导部分显式 ApiResponse | 扫描函数体声称穷尽所有可能错误 |
+| 人类/AI 可读意图 | 可选 Operation/Description 描述、标签、脱敏 examples、弃用原因 | 从函数名自动编造业务语义或真实用户样例 |
+| 状态码与错误 | 实际响应类型/全局错误映射，无法推导部分显式 Response | 扫描函数体声称穷尽所有可能错误 |
 
-候选注解放 `neton.routing.annotations`，只做薄元数据：`ApiOperation(id, summary, description, tags)`、`ApiField(description)`、`ApiResponse(status, description, body)` 与显式文档可见性；仅补无法从代码推导的语义。复用已有 Deprecated、序列化与校验声明，不再造另一套 required/min/max/type 注解。注解的 body 类型无法表达泛型/自定义 serializer 时，使用显式 typed schema contributor，不使用 Any 或错误的对象占位。普通接口不写任何文档注解也必须能生成结构契约。
+候选注解统一放在 `neton.doc.annotations`。`@Tag` 做分组，`@Operation` 补操作语义，`@Description` 补参数或字段说明，`@Response` 补 HTTP 响应，`@Hidden` 控制文档可见性。复用已有 Deprecated、序列化和校验声明。泛型或自定义 serializer 不能从类型令牌推导时须提供经过验证的映射。
 
 **注解协同规则：** 先生成真实运行契约，再补文档语义，不设置一个“文档注解总是覆盖其他注解”的全局优先级。
 
-只识别明确的注解全限定名，不能把第三方同名 Get/Body/Permission 当作框架注解。复用并收敛现有绑定解析器，重复参数位置注解、多个互斥 body 来源必须诊断，不能让文档按另一种顺序选择。ApiField 不引入 getter 专属语义；仅归并实际属于同一序列化字段的 use-site 注解，不执行 getter，不让非序列化计算属性进入 schema。
+只识别明确的注解全限定名，不能把第三方同名 Get/Body/Permission 当作框架注解。复用并收敛现有绑定解析器，重复参数位置注解、多个互斥 body 来源必须诊断，不能让文档按另一种顺序选择。Description 不引入 getter 专属语义；仅归并实际属于同一序列化字段的 use-site 注解，不执行 getter，不让非序列化计算属性进入 schema。
 
 | 场景 | 唯一合并规则 |
 |---|---|
-| Controller 前缀、方法路由、路由组 | 直接读取路由编译后的最终路径/绑定模型；ApiOperation 仅标在操作方法上，不新增类级路径/认证重载 |
-| 操作说明与标签 | 显式非空 ApiOperation 描述优先于方法 KDoc，缺省回退；组级标签与操作标签按确定顺序去重，不把类说明自动当每个接口语义；冲突 operationId 构建失败 |
-| 字段与参数说明 | ApiField 可标注序列化属性或绑定参数；主构造参数/property/getter 归并到同一个实际 wire 字段，重复相同值去重、不同值报错；Transient/不参与序列化字段不导出 |
-| wire 名称、缺省和可空 | SerialName 与 serializer/绑定器为权威；ApiField 不能重命名。路径参数始终 required，可空类型不代表路径可以不存在；缺省值仅在能静态证明且无敏感信息时导出，不执行用户代码求值 |
+| Controller 前缀、方法路由、路由组 | 直接读取路由编译后的最终路径/绑定模型；Operation 仅标在操作方法上，不新增类级路径/认证重载 |
+| 操作说明与标签 | 显式非空 Operation 描述优先于方法 KDoc，缺省回退；组级标签与操作标签按确定顺序去重，不把类说明自动当每个接口语义；冲突 operationId 构建失败 |
+| 字段与参数说明 | Description 可标注序列化属性或绑定参数；主构造参数/property/getter 归并到同一个实际 wire 字段，重复相同值去重、不同值报错；Transient/不参与序列化字段不导出 |
+| wire 名称、缺省和可空 | SerialName 与 serializer/绑定器为权威；Description 不能重命名。路径参数始终 required，可空类型不代表路径可以不存在；缺省值仅在能静态证明且无敏感信息时导出，不执行用户代码求值 |
 | validation | 与运行期同一份有效验证描述；@Valid 嵌套启用条件、可空跳过规则、集合元素与参数位置一起保留。重复约束取真实交集，可静态判定的空交集报错；不按注解顺序选一个，也不声称能判定任意自定义规则 |
-| 响应声明 | ApiResponse 只追加实际可达但无法推导的响应，重复状态/媒体类型需同 schema 才合并，否则报错或要求显式受支持联合；不能凭注解改变 handler 返回码/内容类型；204/HEAD 不伪造 body |
-| 认证与身份注入 | 使用最终装配的安全决策，不另猜方法/类覆盖顺序；CurrentUser/HttpContext 等注入参数不导出为客户端参数。安全冲突在装配/契约构建中报错，ApiOperation 无权解开认证 |
+| 响应声明 | Response 只追加实际可达但无法推导的响应，重复状态/媒体类型需同 schema 才合并，否则报错或要求显式受支持联合；不能凭注解改变 handler 返回码/内容类型；204/HEAD 不伪造 body |
+| 认证与身份注入 | 使用最终装配的安全决策，不另猜方法/类覆盖顺序；CurrentUser/HttpContext 等注入参数不导出为客户端参数。安全冲突在装配/契约构建中报错，Operation 无权解开认证 |
 | 弃用、可见性 | Deprecated 映射弃用信息，不隐藏路由；文档可见性仅控制选定受众产物，不能影响运行期授权或让缺失路由检查静默通过 |
 
 安全的 OR/AND/匿名按 OpenAPI SecurityRequirement 的真实含义输出，不把所有 scheme 放在一个对象里误变成“必须同时满足”。确定允许匿名的操作显式覆盖根 security；可选身份与必需身份区分，不能从 `CurrentUser(required=false)` 单独推断整个路由匿名。Permission/角色/新鲜认证等领域策略不伪装成 OAuth scope；实际 OAuth scope 仅由已配置 scheme 映射，不能准确表达的领域规则保留脱敏说明与内部契约标记，文档不声称 security 对象穷尽全部授权条件。
@@ -1015,9 +1023,9 @@ AI gateway 的模型路由、计费和协议转换是业务产品，不等于通
 约束映射也不追求“看起来相似”：Kotlin 字符串长度、JSON Schema 字符计数、正则方言、Email/format 校验可能不同，需 Unicode/边界反例证明等价。不等价时要求显式经过验证的映射或报告该约束无法导出，不能只为文档改变业务校验。`format` 的展示提示不等于验证器一定执行了格式检查。
 
 ```kotlin
-// 候选用法，尚未实现；路径、参数和响应类型不在 ApiOperation 中重复声明。
+// 候选用法，尚未实现；路径、参数和响应类型不在 Operation 中重复声明。
 @Get("/orders/{id}")
-@ApiOperation(id = "orders.get", summary = "查询订单", tags = ["orders"])
+@Operation(id = "orders.get", summary = "查询订单", tags = ["orders"])
 suspend fun getOrder(@PathVariable id: Long): OrderView = orders.get(id)
 ```
 
@@ -1236,7 +1244,7 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 |---|---|---|---|
 | N12-01 | A / P0 | 当前能力、平台、依赖和运行验证矩阵 | 每项有源码与测试依据，缺口明确 |
 | N12-02 | A / P0 | 应用 Manifest、架构约束与构建追溯（§11.2） | 确定性生成、错误装配反例、源码定位 |
-| N12-03 | A / P0 | API 契约一致性、OpenAPI 3.2.1 核心与自然协同的语义注解（§11.3–11.3.1） | OA-01～28；schema/serializer/客户端往返、跨模块契约、注解合并、装配/增量一致性与安全发布负例 |
+| N12-03 | A / P0 | [Neton Doc](./doc.md) DOC-01～05、OpenAPI 3.2.1 核心与语义注解（§11.3–11.3.1） | OA-01～28；schema/serializer/客户端往返、跨模块契约、注解合并、装配/增量一致性与安全发布负例 |
 | N12-04 | A / P0 | 调用预算、结构化并发、drain 与长连接持续认证（§6–6.1、§11.6） | 可控时钟、取消、超时和停机竞态；WS-AUTH-01～11 |
 | N12-05 | A / P0 | 诊断 SPI、trace/metrics 可选适配（§11.4） | 敏感数据检查、过载与关闭验证 |
 | N12-06 | A / P0 | 静态/DNS 发现、客户端池与出站故障策略；沿用 `ReliableHttpCalls`（§11.5–11.6） | 多实例、断网、恢复；双限额、总期限、实际尝试数与无策略快路径对照 |

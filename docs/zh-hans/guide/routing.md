@@ -1,5 +1,7 @@
 # 路由与控制器
 
+> 1.2.0 候选设计 · [用 doc 声明 API 文档](./api-docs.md)
+
 本章介绍 Neton 的路由系统，包括 Controller 注解路由、HTTP 方法注解、路由组与挂载、以及 DSL 路由。
 
 ## 基本概念

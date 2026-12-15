@@ -1,5 +1,7 @@
 # Application entry and automatic setup
 
+> 1.2.0 proposal · [API documentation with doc](./api-docs.md)
+
 > 1.2.0 preview · For generated configuration specs and subscriber registration see [Payment delivery](./typed-business.md).
 
 ::: info 1.2.0 source preview
