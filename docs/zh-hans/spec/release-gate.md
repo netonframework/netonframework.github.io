@@ -125,11 +125,17 @@ evidence that it passed.
    driver imports, and changed no-op generated output. Logs, source revision, target and
    stage results are retained even on failure. These tests complement, not replace, KSP
    diagnostics and module/controller contract tests.
-   A clean POSIX invocation may retry a verified Maven Central GET/HEAD 429 during
-   dependency resolution before Gradle reports its first task. Preserve the attempt logs.
+   The POSIX Gradle wrapper can retry dependency resolution before the first task.
+   Linux CI instead runs the wrapper once per checkout. On a Maven Central 429 in the
+   clean stage, archive the failed evidence and start over from the same candidate SHA
+   in a fresh checkout, with four attempts total. A failed task must show dependency
+   resolution failure, with no compiler or linker error. Only after three confirmed
+   throttles may the final attempt use the other allowed Central endpoint
+   (`https://repo1.maven.org/maven2/`) for project dependencies. Keep the same
+   coordinates, filters, repository configuration and checkout for subsequent stages.
    Never retry no-op, add, modify or delete within an incremental run. The ARM64 execution
-   job checks its own evidence when another host fails. The overall matrix still requires
-   all hosts. Missing or invalid ARM64 evidence fails the native job.
+   job depends only on its x64 cross-build. A different host cannot delay or suppress it.
+   The overall gate still requires all hosts. Missing or invalid ARM64 evidence fails the native job.
 3. **Full native reference runtime.** Run the release reference build, migration and two-cycle
    resource-release contract on macOS, Linux and Windows. Windows must use a documented native
    graceful console-control mechanism; `TerminateProcess`/forced termination is never graceful
@@ -267,6 +273,11 @@ keeps the expanded gates and their failed intermediate candidates separate from 
   service dependency mean the corresponding gate is unverified, never implicitly passed.
 
 ### Durable upload recovery (1.2.0)
+
+The Linux builder links the fixture and two Native test executables before running the
+Saga and HTTP contracts. Only the fixed link command may retry a Maven Central 429
+after Gradle tasks have started. No extra command arguments are accepted. The separate
+Saga test invocation runs offline. Test failures are never retried by this mechanism.
 
 The Linux upload shard uses the same SHA-256-verified archive as the other Durable
 shards. Run the bundled Native test executable with the exact multipart and direct

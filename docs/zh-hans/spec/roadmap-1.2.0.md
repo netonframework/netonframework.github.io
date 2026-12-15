@@ -1260,9 +1260,9 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 
 ### 12.0 Uploads 与 KSP 增量复验
 
-- [x] 本机完成预构建上传测试入口、KSP 限流分支与原生回归测试。验收要求见 [Release Gate](./release-gate.md)。
-- [ ] 复验真实 PostgreSQL 和 MinIO 分片上传崩溃恢复及直接上传。
-- [ ] 复验 Linux ARM64 五阶段交叉构建及目标机执行。
+- [x] 本机完成 122 项模块测试、18 项 CI 脚本测试和 KSP 五阶段原生回归。验收要求见 [Release Gate](./release-gate.md)。
+- [x] 10c20f15 [Durable Uploads](https://github.com/netonframework/neton/actions/runs/49511322836/job/152433004928) 通过真实分片崩溃恢复和直接上传。
+- [x] 同修订 Linux ARM64 [交叉构建](https://github.com/netonframework/neton/actions/runs/49511322836/job/152426519249) 和 [原生执行](https://github.com/netonframework/neton/actions/runs/49511322836/job/152432190048) 五阶段均通过。[失败证据与复验范围](./release-evidence/2026-12-15-uploads-ksp.md)
 
 ### 12.1 N12-15～17 与现有任务共同推进
 
