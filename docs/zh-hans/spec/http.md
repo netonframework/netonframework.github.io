@@ -1,5 +1,7 @@
 # Neton HTTP 规范
 
+> 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。出站调用使用普通 Kotlin 类和共享 ServiceEndpoint。连接、并发与超时按逻辑服务管理。入站路由和权限检查保持独立。
+
 > **定位**：描述 Neton HTTP 抽象层的架构、生命周期与实现边界。与 Neton-Core-Spec 第六、七节一致，并落地 neton-core（抽象）与 neton-http（实现）的职责划分。
 >
 > **参考**：历史 HTTP 抽象层与适配器设计文档（设计目标与优化方向）；本文以**当前实现**为准，差异在文中注明。

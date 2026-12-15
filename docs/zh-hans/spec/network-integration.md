@@ -1,5 +1,7 @@
 # 常驻服务接入网络库
 
+> 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。Net 的 @Handler 继续通过 MessageDispatcher 显式调用。可靠订阅按稳定目标、事件名和版本分发，不依赖 Net 连接。
+
 > 1.2.0 候选规范 · N12-15 / N12-12。与 [Service](./service.md) 配合使用。首个验收目标为 Neton IO TCP。
 
 ## 接入边界

@@ -1,5 +1,7 @@
 # Services and message handling
 
+> 1.2.0 preview · For outbound calls and independent Durable subscriptions see [Payment delivery](./typed-business.md).
+
 ::: info 1.2.0 source preview
 Set up KSP using [Application entry and automatic setup](./application-entry.md). The following APIs are available on the development branch. Stable 1.1.2 predates Service support.
 :::

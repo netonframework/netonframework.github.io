@@ -36,3 +36,9 @@ Source paths below are relative to the resolved framework checkout. Search withi
 Read status, scope and supersession notes, not only the index label. Some older documents describe earlier lifecycle phases or in-progress APIs. A more specific accepted contract may supersede those descriptions, but verify its declared scope. Historical examples can demonstrate binding while still containing demo-only schema creation or old status values. Reuse the relevant mechanism, not all example policies.
 
 For a framework bug required by a consumer task, isolate the framework fix and consumer adaptation, retain public compatibility unless the user requested a breaking change, and test both. For a released dependency without source access, document the required version/fix instead of silently patching an unrelated local checkout.
+
+## 1.2.0 类型化业务协作
+
+- 使用方式见 docs/zh-hans/guide/typed-business.md，规范和证据见 docs/zh-hans/spec/typed-architecture.md。
+- 声明与注入查 BusinessContracts.kt、ConfigRef.kt、BusinessProcessor.kt 和 EventRegistration.kt。出站复用 ServiceClients.kt 与 ServiceEndpoint.kt。@Handler 限 Net 分发，可靠订阅使用类级 @EventHandler。
+- 事务和重投查 DurableEvents.kt、KeyedOutbox.kt、OutboxFanOut.kt 与 OutboxRetention.kt。跨仓验收见 neton-application/tests/typed/check.sh。

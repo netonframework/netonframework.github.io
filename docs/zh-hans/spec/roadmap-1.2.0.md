@@ -1230,7 +1230,7 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 
 ## 12. TODO 与推进顺序
 
-下表全部为 **TODO / 待审**，优先级不等于已承诺发布日期。阶段 A 为建议的 1.2.0 基础范围；阶段 B 为后续实施顺序，不表示可以省略质量要求。若 1.2.0 宣称交付完整分布式一致性套件，N12-10 也必须通过 §8.9；否则明确标为未交付，不能用“规划完整”宣称全部完成。
+下表记录范围和出口条件，实际完成度见 [12 月 15 日源码联调记录](./release-evidence/2026-12-15-source.md) 与 M1 验收记录。优先级不等于已承诺发布日期。阶段 A 为建议的 1.2.0 基础范围；阶段 B 为后续实施顺序，不表示可以省略质量要求。若 1.2.0 宣称交付完整分布式一致性套件，N12-10 也必须通过 §8.9；否则明确标为未交付，不能用“规划完整”宣称全部完成。
 
 | ID | 阶段 | 工作 | 出口证据 |
 |---|---|---|---|
@@ -1258,6 +1258,20 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 
 执行顺序：确认 N12-01 → 冻结 N12-02/03/04 的边界 → 实现诊断与发现 → 完成可靠事件恢复 → 性能及发布验收。N12-08 从第一项实现开始持续执行，不等所有功能完成才测性能。
 
+**2026-12-15 本轮优先级**　沿用原 ID，按验收工作排序。以下仅标记本机检查，跨平台发布条件仍按 §13 执行。
+
+- [x] P0 编译期架构和类型安全 API。区分未声明、显式空集和满足路由要求的能力集合，验证外部客户端契约。
+- [x] P0 原生运行时。四仓示例验证连续拒绝后正常调用、重复抑制、超时和计费归零。
+- [x] P0 网络与资源控制。最新 IO、HTTP、TLS、WebSocket 源码联合构建，执行 macOS ARM64 原生测试。
+- [x] Durable 与 Saga 本机回归。临时 PostgreSQL 上的 Saga、Outbox、Result 和 CQRS 通过。远端成本与剩余故障场景分项记录。
+- [x] P1-1 真实 Consul。[Linux 双实例](https://github.com/netonframework/neton/actions/runs/49495945679/job/152373867321) 已验注册拒绝、TTL 到期与恢复、CFG-01～05 和滚动摘除。
+- [x] P1-2 跨层诊断。四仓示例正常与观察器抛错各 20 次通过，详见 [运行契约](./runtime-contracts.md)。
+- [x] P0-1 三个协议库修复合入 main，更新五仓源码锁，独立检出验证 macOS ARM64。
+- [x] P0-2 在 [1d390b92](./release-evidence/2026-12-15-transport.md) 上完成 Linux x64、Windows x64、macOS ARM64 锁定源码 Core、Net、HTTP、WebSocket 测试。
+- [x] P0-3 建立 [HTTP 本机基线](./release-evidence/2026-12-15-transport.md)，涵盖吞吐、P99、RSS、文件描述符与 socket。N12-08 的 24 小时长稳、跨机和混合负载仍待执行。
+- [x] P0-4 DC-45 [Linux Release PostgreSQL 与 MinIO 热点读取](https://github.com/netonframework/neton/actions/runs/49498872302/job/152383905948) 通过。
+- [ ] P0-4 DC-11 真实调时待隔离虚拟机。MinIO 分片上传恢复已在 §12.0 复验。Maven Central 仍在发版准备阶段对齐。
+
 ### 12.0 Uploads 与 KSP 增量复验
 
 - [x] 本机完成 122 项模块测试、18 项 CI 脚本测试和 KSP 五阶段原生回归。验收要求见 [Release Gate](./release-gate.md)。
@@ -1283,9 +1297,42 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 
 - [x] **M1-08 P0 停机与回滚（DC-05、54）**。结算中断后接管只生效一次，外层捕获、锁超时和延迟改写均不留下部分提交。
 - [x] **M1-08 P0 截止时间与迁移（DC-17、42、49）**。过期不盲重发，桥接等待有界，冻结失败不延长排空，目标按原身份接续。[本机验证范围与复验命令](./release-evidence/2026-12-15-m1-p0.md)
-- [ ] **M1-08 其余 19 项**。优先补齐 DC-11、18 的时钟偏移与容量竞争，随后验证 DC-23、45 的磁盘耗尽、断连恢复及 Release 成本。统一候选的跨平台回归仍需单独验收。
+- [x] **M1-08 DC-18、23 本机验收**。三进程持续满载、补偿和结果回传预留、物理空间耗尽、丢确认与重启重投均已复验。[Release 结果与复验命令](./release-evidence/2026-12-15-m1-recovery.md)
+- [ ] **M1-08 DC-11、45**。隔离主机实测系统时钟偏移；修订后的同一候选补 Linux 断连和 Release 多读者对象成本。
+- [ ] **M1-08 其余 15 项**。归档与管理命令 5 项、迁移接续 6 项、对象存储 4 项。统一候选跨平台验收另计。
 
 M1-02～08 的本地验证和余项见 [M1 验收记录](./release-evidence/2026-12-15-m1.md)。M1-01 依赖基线与 Maven Central 对齐移到发版准备阶段。
+
+### 12.3 类型化业务协作
+
+[契约及验收边界](typed-business-contracts.md)
+
+- [x] BC-01 普通 Kotlin 客户端接入服务发现与可靠 GET
+- [x] BC-02 @Config + ConfigRef 发布前校验与单次操作快照
+- [x] BC-03 DurableEvents + @EventHandler 同事务发布和去重消费
+
+2026-12-15 本地通过 581 项回归和 neton-application 红包、转账交付验收。使用真实 HTTP 与两个 PostgreSQL 数据库，静态发现、可控配置源和模拟 IM 回执。仅完成显式装配及独立验收，生产依赖锁未切换。
+
+### 12.4 类型化架构收敛
+
+[AR 验收契约](typed-architecture.md)
+
+[端到端使用指南](../guide/typed-business.md) · [框架 a7a90315](https://github.com/netonframework/neton/commit/a7a903153a81a6d7ab13d5f1b82c869fee005b17)、[应用双库验收 c5643b1](https://github.com/neton-application/neton-application/tree/c5643b1abaaab6c3f78aa37b4a75cbd033e28ac5/tests/typed)。本地验收不替代发布门禁。
+
+- [x] AR-01 P0 公共 API 与依赖边界
+- [x] AR-02 P0 KSP 与构造注入
+- [x] AR-03 P0 出站仅保留普通 Kotlin 客户端，共享调用预算与生命周期
+- [x] AR-04 P0 类型化 HTTP 契约
+- [x] AR-05 P0 本地与外部配置引用
+- [x] AR-06 P0 联合校验与一致快照
+- [x] AR-07 P0 独立事件契约
+- [x] AR-08 P0 事务发布简化
+- [x] AR-09 P0 Net 专用 @Handler，类级 @EventHandler 独立装配，按稳定订阅 ID 和方法参数事件契约分发
+- [ ] AR-10 P0 已验证计划重放、容量拒绝、载荷压缩与活跃配额恢复。永久身份槽位再利用及迁移恢复兼容待验，仍限每库 4096 个目标提交身份（空库最多 2048 笔双目标事件）。
+- [x] AR-11 P0 应用多模块闭环
+- [ ] AR-12 P1 跨层诊断
+- [ ] AR-13 P1 Native 性能与体积
+- [ ] AR-14 P1 三平台回归
 
 ## 13. 稳定性、性能与验收
 
@@ -1309,6 +1356,16 @@ M1-02～08 的本地验证和余项见 [M1 验收记录](./release-evidence/2026
 首个注册中心已选 Consul，首个跨服务传输已选 Neton HTTP，见[实施基线](./release-evidence/2026-11-28-n12-baseline.md)。待评审决策：阶段 A 的发布范围；§8.3 模块命名及对 event v1 的边界修订；性能验收硬件与阈值。Saga 开发期间可以实验验证，但整套交付必须通过完整门槛。本文给出候选设计，不授权发布或创建新模块。
 
 ## 15. 参考依据与适用边界
+
+先从 Neton 的实现和验收入口判断能力。下表对应 [源码联调记录](./release-evidence/2026-12-15-source.md)，外部材料用于解释边界。
+
+| 工作方向 | 内部实现与验证入口 | 适用边界 |
+|---|---|---|
+| P0 编译期架构、类型安全 API · N12-02/03 | neton-ksp 的 ApplicationManifest、ModuleArchitectureDiagnosticsTest、openapi_acceptance.py | 模块依赖、路由、权限与能力在装配期核对。外部 TypeScript 客户端验证契约消费。 |
+| P0 原生运行时 · N12-15/17/18/19/21 | neton-core 的 ServiceContext、WorkDeadline、MessagePipeline，examples/runtime-contracts | 生命周期、剩余预算与取消分层处理。内存去重只覆盖进程内。 |
+| P0 网络、并发与资源 · N12-04/06/08/20 | IO Admission、Actor、msgtrans、ReliableHttpCalls、repeat_transport_tests.py | 出站预算独立于入站鉴权。短时重复测试仅检查回归。 |
+| P0 可靠协作 · N12-07/10/11 | neton-durable、neton-saga、durable_p0.py、cqrs_projection_contract.py | 逐项证明事务、恢复、补偿和投影。数据库锁无法替代外部存储的协作。 |
+| P1 开发与治理 · N12-05/09/12/14/16 | Command、ConsulServiceCatalog、ConsulKvConfigSource、MessageCounters、HttpRouteDiagnosticsTest | 发现与配置分验。独立网关 N12-13 仍为调研项。 |
 
 以下原有官方资料于 2026-11-25 核对；§11.1–11.6 的五项参考于 2026-11-26 补充，链接随各节列出。借鉴的是职责与契约，不表示逐项移植或对全部生态完成了功能等价评估。
 

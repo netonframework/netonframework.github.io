@@ -1,5 +1,7 @@
 # Neton Config SPI 设计规范 v1.0
 
+> 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。组件启动配置仍遵循本 SPI。业务策略通过 @Config 声明类型，ConfigRef 读取最近一次通过联合校验的版本。跨类型决策固定一份注册表快照。
+
 > **状态**: Kernel Stable (v2.1)  
 > **目标读者**: 框架维护者、组件开发者、生态贡献者
 

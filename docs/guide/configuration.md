@@ -1,5 +1,7 @@
 # Configuration
 
+> 1.2.0 preview · For validated releases and per-operation snapshots see [Payment delivery](./typed-business.md).
+
 Neton uses TOML as its only configuration format. Files live in `config/` at the project root, and
 values are layered from files, environment variables and command-line arguments.
 

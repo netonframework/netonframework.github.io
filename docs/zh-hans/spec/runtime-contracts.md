@@ -1,5 +1,7 @@
 # Kotlin 2.5 跨层运行契约
 
+> 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。出站客户端由应用关闭。投递使用宿主拥有的协程，订阅实例可被并发调用，DbContext 只在单次 Inbox 事务内使用。
+
 本规范约束 Neton、Actor、msgtrans 和 IO 的本地调用。独立库无须引用 Neton，宿主在调用边界传递剩余时长。沿用[并发与背压](./concurrency.md)的应用、Service、管线和下游资源分层。
 
 | 契约 | 规则 | 可观察的验收结果 |
@@ -39,4 +41,15 @@ Redis 锁轮询在每次尝试前检查预算，释放在单独的两秒清理�
 ./gradlew -Pnetonstream.local=false -Pactor.sourcesDir=../actor -Pmsgtrans.sourcesDir=../msgtrans-kotlin :examples:runtime-contracts:runDebugExecutableMacosArm64
 ```
 
+示例配置 16 字节、2 个执行槽和 1 个等待槽。先连续提交 4 条 17 字节消息，超过所有槽位总数。每次都应收到 MessageOverloadedException，Actor、IO、RPC 和字节占用归零，服务端没有新增操作。随后同一操作调用两次，业务仅发放一次。MessageCounters 记录 4 次过载和 2 次成功，拒绝率为 4/6。直接发起的零预算 RPC 不进入消息计数。
+
 示例在 127.0.0.1 的 21762 端口验证相同操作只发放一次、零预算不发送、容量回收。Actor 先排空，再关闭客户端、接收循环与监听器。去重集合仅驻留内存。跨进程重启仍需将操作 ID 与结果同事务持久化。另见 service-actor 示例中的 Service、Dispatcher、Handler 和 Logic 生命周期。
+
+### 跨层诊断故障注入
+
+在同一二进制上分别运行默认模式和 `--fail-observers`。后者在 Message、Actor、RPC 观察器记账后抛出测试异常。观察器只写原子计数，断言在回调外执行，避免回调异常被隔离后误报成功。
+
+- 4 次超额请求没有 Actor 事件或 RPC 响应。
+- 2 次正常调用各产生一次排队完成、执行完成、回复完成和 RPC 响应。相同操作只发放一次。
+- 额外的零预算 RPC 在 DISPATCH 超时，mayHaveBeenSent 为 false。IO 无拒绝、取消和超时，所有占用归零。
+- 计数按固定阶段聚合，禁止把操作 ID、载荷或用户标识作为标签。示例不保证跨进程追踪导出。

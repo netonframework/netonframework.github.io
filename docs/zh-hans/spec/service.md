@@ -1,5 +1,7 @@
 # Core 常驻服务与监督
 
+> 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。常驻 @Service 负责生命周期和 Net 消息，@EventHandler 类由生成的初始化器独立装配。投递协程的启动与关闭由宿主负责。
+
 > 1.2.0 候选契约 · N12-15 / N12-04。配合 [应用运行](./application-runtime.md) 和 [生命周期](./lifecycle.md) 评审。下列 API 尚未发布。
 
 执行位置、预算和同进程运行边界遵循 [N12-20 并发规范](./concurrency.md)。

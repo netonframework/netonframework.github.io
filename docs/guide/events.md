@@ -1,5 +1,7 @@
 # Domain events
 
+> 1.2.0 preview · For transactional integration events and Inbox receipts see [Payment delivery](./typed-business.md).
+
 > This guide shows how to decouple modules with Neton's domain event bus: the module where
 > something happens publishes an event, other modules subscribe, and the publisher never has to
 > know who is listening. The bus lives in `neton-core` and is bound by the framework at startup,

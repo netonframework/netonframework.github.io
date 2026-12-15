@@ -6,6 +6,8 @@
 
 ## 生命周期与装配
 
+- @Handler 专用于 Net 消息分发（包括进程内协议管线），不要求实际监听网络端口。可靠事件使用独立的类级 [@EventHandler](typed-architecture.md)，不进入 MessageDispatcher。
+
 - 每代 Service 构造时可注入 ServiceContext，含应用、名称、代次、日志、作用域和执行资源。run 返回、初始化失败或取消时取消并等待本代子任务，随后 stop。重启不复用旧作用域。应用共享执行资源，借用调度器的视图不关闭底层线程池。
 - KSP 将 @Handler 与 @Logic 按构造依赖排序，应用级实例在 freeze 前绑定。共享实例须可并发调用。禁止直接注入 ServiceContext、ServiceReadiness、会话或服务实例到共享对象。服务私有对象由该代服务构造和回收。
 - 入口只传上下文和业务消息。可直接用 ServiceContext，或由应用创建 SessionContext<U>，提供 service、id、可空 user。认证、撤销、重连和用户状态由应用管理。可选 MessageSender 由适配器串行回写。无 MessageContext，无固定消息头。

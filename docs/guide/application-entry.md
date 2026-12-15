@@ -1,5 +1,7 @@
 # Application entry and automatic setup
 
+> 1.2.0 preview · For generated configuration specs and subscriber registration see [Payment delivery](./typed-business.md).
+
 ::: info 1.2.0 source preview
 Use the framework and KSP processor from the same main-branch revision. For the published 1.1.2 release, follow the [stable quick start](./quick-start.md) and [explicit routing setup](./routing.md).
 :::
