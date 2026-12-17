@@ -1,18 +1,31 @@
 # Neton 1.2.0 TODO：可验证的多系统协作底座
 
+## 2026-12-18 · 1.2.0 发布前收敛
+
+[RC-01～06 验收记录与复验入口](./release-evidence/2026-12-18-rc-durable.md) 更新下文早期记录的状态。编号用于安排验收，当前公开版本为 1.2.0-beta.1。
+
+- [x] RC-01 本地 main 快进合入 beta.1 的 10 个提交，基线 `a92a21b4`。
+- [x] RC-02 对齐框架、应用依赖锁、M1 和 DC 台账。M1-01 的 beta.1 依赖已发布，正式版仍须重跑发布检查。
+- [x] RC-03 归档与管理命令 5 项，DC-12、28、31、35、39。
+- [x] RC-04 旧写者撤权、迁移与接续 6 项，DC-13、27、29、40、41、47。
+- [x] RC-05 PostgreSQL 与 MinIO 对象存储 4 项，DC-33、38、44、51。复用相同提交的 Linux Objects 和 Uploads，生产环境凭据由部署方另验。
+- [x] RC-06 DC-45 同一提交的 Linux 断连、协议往返和 Release 热点读取复核。DC-11 真实调时保留在 §12 的 P0-4。
+
+后续优先执行 N12-08 长稳与跨机混合负载、N12-20/21 压力验收，再核对 DOC-05、OA-01～28 及 AR-12～14。正式发布前须对最终候选重新验收。
+
 ## 网络端点 TODO · N12-15 / N12-17
 
 以[接入规范](./network-integration.md)为准。本次修订覆盖此前仅提供示例的模块边界，适用于 1.2.0 源码。
 
 - [x] NET-07 有界写入笔数与字节预留，覆盖排满、取消释放、部分写失败和连接隔离。
 - [x] NET-08 读写共享 WorkDeadline，观测排队、收发、失败和拒绝，验证超时不会重放。
-[NET-07/08 源码](https://github.com/netonframework/neton/commit/86df2b90)在 macOS ARM64 通过 10 项端点测试、HTTP + TCP 混合冒烟与四目标 ABI 校验。Linux 与 Windows 实机执行待验收。
+[NET-07/08 源码](https://github.com/netonframework/neton/commit/86df2b90)在 macOS ARM64 通过 10 项端点测试、HTTP + TCP 混合冒烟与四目标 ABI 校验。后续三平台测试见 §12 的 P0-2。
 
 - [x] NET-04 移除 Dispatcher 注解及其 KSP 绑定，保留 MessageDispatcher、Handler 与 Logic，迁移三个示例。
 - [x] NET-05 新增 neton-net，验证双向 Codec、连接隔离、半包、粘包、截断、背压和取消。
 - [x] NET-06 验证真实 Service.init、请求应答与多帧推送接入，区分源码组合构建、发布与平台执行证据。
 
-[源码验证](https://github.com/netonframework/neton/commit/ede8e860)覆盖 macOS ARM64 的 5 项端点测试、Core、KSP 和 HTTP + TCP、Actor、msgtrans 示例。外部区服完成生命周期与 CLI 回归，TCP 目录核对 28,880 条路由和 57,760 帧。Linux x64、Linux ARM64、MinGW x64 完成模块编译。其他平台运行和 Maven Central 发布另行验收。
+[源码验证](https://github.com/netonframework/neton/commit/ede8e860)覆盖 macOS ARM64 的 5 项端点测试、Core、KSP 和 HTTP + TCP、Actor、msgtrans 示例。外部区服完成生命周期与 CLI 回归，TCP 目录核对 28,880 条路由和 57,760 帧。Linux x64、Linux ARM64、MinGW x64 完成模块编译。后续 Core、Net、HTTP、WebSocket 三平台执行见 §12，混合示例按实际平台另计。
 
 > **r41 · 2026-12-14 · N12-21 [跨层运行契约](./runtime-contracts.md) 完成本地源码联调，平台及压力验收继续跟踪。**
 >
@@ -1282,7 +1295,7 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 - [x] P0-2 在 [1d390b92](./release-evidence/2026-12-15-transport.md) 上完成 Linux x64、Windows x64、macOS ARM64 锁定源码 Core、Net、HTTP、WebSocket 测试。
 - [x] P0-3 建立 [HTTP 本机基线](./release-evidence/2026-12-15-transport.md)，涵盖吞吐、P99、RSS、文件描述符与 socket。N12-08 的 24 小时长稳、跨机和混合负载仍待执行。
 - [x] P0-4 DC-45 [Linux Release PostgreSQL 与 MinIO 热点读取](https://github.com/netonframework/neton/actions/runs/49498872302/job/152383905948) 通过。
-- [ ] P0-4 DC-11 真实调时待隔离虚拟机。MinIO 分片上传恢复已在 §12.0 复验。Maven Central 仍在发版准备阶段对齐。
+- [ ] P0-4 DC-11 真实调时待隔离虚拟机。SQL 时钟跳变已验证，不能替代主机调时。
 
 ### 12.0 Uploads 与 KSP 增量复验
 
@@ -1310,10 +1323,9 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 - [x] **M1-08 P0 停机与回滚（DC-05、54）**。结算中断后接管只生效一次，外层捕获、锁超时和延迟改写均不留下部分提交。
 - [x] **M1-08 P0 截止时间与迁移（DC-17、42、49）**。过期不盲重发，桥接等待有界，冻结失败不延长排空，目标按原身份接续。[本机验证范围与复验命令](./release-evidence/2026-12-15-m1-p0.md)
 - [x] **M1-08 DC-18、23 本机验收**。三进程持续满载、补偿和结果回传预留、物理空间耗尽、丢确认与重启重投均已复验。[Release 结果与复验命令](./release-evidence/2026-12-15-m1-recovery.md)
-- [ ] **M1-08 DC-11、45**。隔离主机实测系统时钟偏移；修订后的同一候选补 Linux 断连和 Release 多读者对象成本。
-- [ ] **M1-08 其余 15 项**。归档与管理命令 5 项、迁移接续 6 项、对象存储 4 项。统一候选跨平台验收另计。
+- [x] **M1-08 DC-45 与其余 15 项**。见 [RC-03～06 分项核对](./release-evidence/2026-12-18-rc-durable.md)。DC-11 真实调时只在 P0-4 跟踪。
 
-M1-02～08 的本地验证和余项见 [M1 验收记录](./release-evidence/2026-12-15-m1.md)。M1-01 依赖基线与 Maven Central 对齐移到发版准备阶段。
+[M1 原始记录](./release-evidence/2026-12-15-m1.md) 保留当时的范围和失败记录。
 
 ### 12.3 类型化业务协作
 
@@ -1323,7 +1335,7 @@ M1-02～08 的本地验证和余项见 [M1 验收记录](./release-evidence/2026
 - [x] BC-02 @Config + ConfigRef 发布前校验与单次操作快照
 - [x] BC-03 DurableEvents + @EventHandler 同事务发布和去重消费
 
-2026-12-15 本地通过 581 项回归和 neton-application 红包、转账交付验收。使用真实 HTTP 与两个 PostgreSQL 数据库，静态发现、可控配置源和模拟 IM 回执。仅完成显式装配及独立验收，生产依赖锁未切换。
+2026-12-15 本地通过 581 项回归和 neton-application 红包、转账交付验收。使用真实 HTTP 与两个 PostgreSQL 数据库，静态发现、可控配置源和模拟 IM 回执。12 月 15 日验收为独立装配。随后 neton-application 已切换 Maven Central 1.2.0-beta.1 并更新源码锁，[应用 27aad5b 后端验收](https://github.com/neton-application/neton-application/actions/runs/50055840386) 通过。
 
 ### 12.4 类型化架构收敛
 
