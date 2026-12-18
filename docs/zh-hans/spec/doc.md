@@ -83,7 +83,7 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 | DOC-02 | 六注解、显式 ID、SerialName、字段说明、隐藏原因、重复状态检查。KDoc 开关切换后，摘要和参数说明按预期变化，关闭后恢复相同字节，结构摘要相同。支付工程临时副本验证第三方同名注解、属性冲突、响应类型错误、增删 Controller 和缓存恢复 | 跨模块、跨目标删除和缓存恢复矩阵 |
 | DOC-03 | 生成两行 JSON，首行是文档，次行是私有覆盖记录。打包脚本输出静态页面、本地资源、兼容性初筛与摘要 | 依赖图绑定与完整兼容性分类仍需独立发布门禁。未贡献的动态 DSL 无法通过离线扫描发现 |
 | DOC-04 | macOS ARM64 实测显式 dev、缺省、prod、未知环境和路径覆盖。检查 JSON、页面与脚本，隐藏业务路由可独立请求。挂载冲突与未解析安全策略拒绝导出。Chromium 静态页面可见支付操作，加载时无外部请求，AI、客户端与执行按钮关闭 | 停机后的资源回收指标和受保护生产发布；本版生产始终关闭 |
-| DOC-05 | neton-application/tests/typed 编译支付模块 784cd222 的 moneyDeliveryOf 并加载真实 PostgreSQL schema。Redocly 2.84.0 校验和生成客户端，TypeScript 5.9.3 strict 编译，真实 HTTP 验证单笔、批量、错误和别名 | Doc 测试源码已交叉编译到 Linux x64、Linux ARM64、MinGW x64。[支付联测与 KSP 增量验收](./release-evidence/2026-12-19-phase1.md)已在 macOS ARM64、Linux x64 和 Windows x64 通过。OA-01～28 逐项证据仍需补齐 |
+| DOC-05 | neton-application/tests/typed 编译支付模块 784cd222 的 moneyDeliveryOf 并加载真实 PostgreSQL schema。Redocly 2.84.0 校验和生成客户端，TypeScript 5.9.3 strict 编译，真实 HTTP 验证单笔、批量、错误和别名 | Doc 测试源码已交叉编译到 Linux x64、Linux ARM64、MinGW x64。[支付联测与 KSP 增量验收](./release-evidence/2026-12-19-phase1.md)已在 macOS ARM64、Linux x64 和 Windows x64 通过。[OA-01～28 逐项证据与缺口](./release-evidence/2026-12-19-doc05.md) |
 
 ### 映射规则
 
@@ -91,3 +91,24 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 - 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
 - 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的 ValidationException 映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
 - 静态发布只部署 public 目录。report.json 含私有路径和排除原因。只有来自同一目标、同一挂载与安全配置的结果才可比较。结构摘要用于比较 OpenAPI 结构，不能证明二进制、运行期中间件和依赖图一致。完整发布继续使用 openapi_bundle.py 与 Gradle link inventory。
+
+## 契约发布与消费验收
+
+静态文档和构建产物共用 `openapi_bundle.parse_document`。入口接收 Neton 导出的 UTF-8 OpenAPI 3.2.1，单文档最多 16 MiB。拒绝重复 JSON 键、未知结构字段、外部和悬空 schema 引用以及替代解析基址。递归模型使用已声明的本地引用，不递归展开。属性名与 schema 关键字分别处理。例如业务字段可命名为 description。结构校验限定于导出子集，规范合法性仍由外部校验器验证。
+
+提供同配置 baseline 后，私有 report.json 的 changes 按路径与方法记录 added、removed、request、response、security、operation。共享定义变化标为 components，须检查引用方。参数由可选改为必填时先检查旧调用者，响应新增状态时检查客户端分支。review-required 表示需要审查，不能由摘要单独判定兼容。仅修改说明不会改变运行结构摘要。报告与排除清单不得随 public 发布。
+
+### Durable 写入的客户端约定
+
+以支付通知为例。客户端为一次逻辑提交生成一个稳定的业务键，保存原始请求和键。服务端明确约定该键如何映射到 Submission.key，不能由文档生成器推测中间件已安装。
+
+| 方式 | 可以确认的结果 | 客户端下一步 |
+| --- | --- | --- |
+| 独立 submit | 返回 SubmissionReceipt 表示本地已提交并接收，operationId 可用于关联 | 继续查询投递或业务结果，不能据此显示支付已完成 |
+| 事务 enqueue | EnlistedMessage 仅说明已加入事务 | 等外层事务提交后才能告知已接收。提交时断连按未知处理 |
+| Saga | 启动回执仅表示流程已接收 | 按流程身份查询终态，分别显示已完成、补偿中、已补偿或需要人工处理，补偿不等同于成功 |
+| 超时或断连 | 结果未知，不能推断失败或回滚 | 以原键查询。Found 复用回执，NotFound 仅允许按约定用同键同内容重投，Unknown 继续核对，Expired 进入人工对账 |
+
+例如红包发放后通知请求超时，先通过授权的状态接口查询原操作，服务端按相同作用域调用 `findSubmission(key)`。只有支付账本或业务状态明确确认后才展示已完成。生成客户端默认不能因响应丢失自行更换键或重放写入。业务主动开启重试前必须核对接口的幂等约定、期限和请求内容。
+
+逐项证据、适用范围和未完成条件见 [OA-01～28 验收矩阵](./release-evidence/2026-12-19-doc05.md)。
