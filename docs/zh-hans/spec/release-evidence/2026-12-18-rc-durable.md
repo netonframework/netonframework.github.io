@@ -81,3 +81,12 @@ Debug 二进制 SHA-256 为 `d5ee5914d08598e31dca300c9f2bc911b4e9d9da0a426c969d4
 每轮 128 个请求、并发 16。未安装 schema 和已安装的普通写入均为 384 次 SQL、0 次 gate、0 次 reader。JOIN 的 SQL 次数中位数为 1,289，batch 与 batch-join 均为 3,977；切换 slot admission 前后次数相同。此处不比较吞吐收益。
 
 以上是本轮本地结果与相同框架源码的既有 Linux 结果。新增 CI 必选任务及测试脚本仍须在合入后的远端工作流复验；不将历史结果追记为新工作流的运行结果。
+
+
+## 2026-12-18 · DC-11 接收进程待定位
+
+[首轮 Linux Release](https://github.com/netonframework/neton/actions/runs/50111694495/job/154510089893) 在断网恢复后仅收到 1/25 条回执。加入进程诊断后，[接收进程退出码为 -11](https://github.com/netonframework/neton/actions/runs/50120419648/job/154540827742)，即 SIGSEGV。[同提交重跑](https://github.com/netonframework/neton/actions/runs/50120419648/job/154565504182) 完成 DC-45 和 300 秒 SQL 时钟用例。macOS Release 本地亦通过。间歇性崩溃尚未定位，保留发布风险。继续用同一协议锁和 25 条交付复现，核对接收进程退出码、原生调用栈、账本 75/25、重试次数和回执。真实主机调时仍独立待验。
+
+## 最终工作流记录
+
+框架 `840a3202` 后追加 `01a6873b`，补齐 HEAD 保活测试的单名额释放等待和接收进程退出诊断。[Backend CI 第三轮](https://github.com/netonframework/neton/actions/runs/50120419648/attempts/3) 汇总 34/34 通过，包含 Durable 六组、Release 成本、ABI、签名、三平台候选应用和发布门禁。前两轮存在 Maven Central 429、接收端异常退出以及 macOS ARM64 托管容量不足，后续按失败任务和依赖重跑。文档 `e146cc3` 的 [Pages](https://github.com/netonframework/netonframework.github.io/actions/runs/50111711726) 与 [密钥扫描](https://github.com/netonframework/netonframework.github.io/actions/runs/50111711639) 通过。以上 CI 不覆盖随后本地添加的 RC-07～11 探针。

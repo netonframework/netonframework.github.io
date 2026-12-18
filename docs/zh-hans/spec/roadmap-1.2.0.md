@@ -11,7 +11,15 @@
 - [x] RC-05 PostgreSQL 与 MinIO 对象存储 4 项，DC-33、38、44、51。复用相同提交的 Linux Objects 和 Uploads，生产环境凭据由部署方另验。
 - [x] RC-06 DC-45 同一提交的 Linux 断连、协议往返和 Release 热点读取复核。DC-11 真实调时保留在 §12 的 P0-4。
 
-后续优先执行 N12-08 长稳与跨机混合负载、N12-20/21 压力验收，再核对 DOC-05、OA-01～28 及 AR-12～14。正式发布前须对最终候选重新验收。
+[RC-07～11 复跑步骤与本机数据](./release-evidence/2026-12-18-rc-transport.md)
+
+- [ ] RC-07 已有 macOS Release 回环对照，待专用 Linux 跨机基线。
+- [x] RC-08 同一进程 HTTP、WebSocket、TCP 共享业务逻辑，三协议并发及默认双协议对照通过。跨机容量归 RC-07。
+- [ ] RC-09 已验证 BUSY、暂停读取、断连、恢复与停机，待持续背压下验证发送缓冲和队列上限。
+- [ ] RC-10 两组 300 秒回收短测通过。待 24 小时 Linux 资源趋势和退出验收。
+- [ ] RC-11 已记录可选 WS 体积和运行成本，待 AR-13 类型化协作对照。
+
+正式发布前追踪 [DC-11 接收端异常退出](./release-evidence/2026-12-18-rc-durable.md)，复核 DOC-05、OA-01～28 及 AR-12～14。最终候选须重新验收。
 
 ## 网络端点 TODO · N12-15 / N12-17
 
@@ -1293,7 +1301,7 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 - [x] P1-2 跨层诊断。四仓示例正常与观察器抛错各 20 次通过，详见 [运行契约](./runtime-contracts.md)。
 - [x] P0-1 三个协议库修复合入 main，更新五仓源码锁，独立检出验证 macOS ARM64。
 - [x] P0-2 在 [1d390b92](./release-evidence/2026-12-15-transport.md) 上完成 Linux x64、Windows x64、macOS ARM64 锁定源码 Core、Net、HTTP、WebSocket 测试。
-- [x] P0-3 建立 [HTTP 本机基线](./release-evidence/2026-12-15-transport.md)，涵盖吞吐、P99、RSS、文件描述符与 socket。N12-08 的 24 小时长稳、跨机和混合负载仍待执行。
+- [x] P0-3 建立 [HTTP 本机基线](./release-evidence/2026-12-15-transport.md)，涵盖吞吐、P99、RSS、文件描述符与 socket。N12-08 的 混合负载本机短测见 RC-08，24 小时长稳和跨机仍待执行。
 - [x] P0-4 DC-45 [Linux Release PostgreSQL 与 MinIO 热点读取](https://github.com/netonframework/neton/actions/runs/49498872302/job/152383905948) 通过。
 - [ ] P0-4 DC-11 真实调时待隔离虚拟机。SQL 时钟跳变已验证，不能替代主机调时。
 
