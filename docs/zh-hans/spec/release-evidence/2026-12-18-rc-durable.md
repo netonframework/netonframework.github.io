@@ -83,10 +83,23 @@ Debug 二进制 SHA-256 为 `d5ee5914d08598e31dca300c9f2bc911b4e9d9da0a426c969d4
 以上是本轮本地结果与相同框架源码的既有 Linux 结果。新增 CI 必选任务及测试脚本仍须在合入后的远端工作流复验；不将历史结果追记为新工作流的运行结果。
 
 
-## 2026-12-18 · DC-11 接收进程待定位
+## 2026-12-18 · DC-11 接收端回执编码崩溃
 
-[首轮 Linux Release](https://github.com/netonframework/neton/actions/runs/50111694495/job/154510089893) 在断网恢复后仅收到 1/25 条回执。加入进程诊断后，[接收进程退出码为 -11](https://github.com/netonframework/neton/actions/runs/50120419648/job/154540827742)，即 SIGSEGV。[同提交重跑](https://github.com/netonframework/neton/actions/runs/50120419648/job/154565504182) 完成 DC-45 和 300 秒 SQL 时钟用例。macOS Release 本地亦通过。间歇性崩溃尚未定位，保留发布风险。继续用同一协议锁和 25 条交付复现，核对接收进程退出码、原生调用栈、账本 75/25、重试次数和回执。真实主机调时仍独立待验。
+[首轮 Linux Release](https://github.com/netonframework/neton/actions/runs/50111694495/job/154510089893) 在断网恢复后仅收到 1/25 条回执。加入进程诊断后，[接收进程退出码为 -11](https://github.com/netonframework/neton/actions/runs/50120419648/job/154540827742)，即 SIGSEGV。[同提交重跑](https://github.com/netonframework/neton/actions/runs/50120419648/job/154565504182) 完成 DC-45 和 300 秒 SQL 时钟用例。macOS Release 本地亦通过。单次重跑未能排除故障。
 
-## 最终工作流记录
+[修复前的 Linux x64 Release](https://github.com/netonframework/neton/actions/runs/50284949064/job/155100391812) 保留内联行号。故障栈为 `Main.kt:556 → Json.encodeToString (Json.kt:205) → Json.serializersModule (Json.kt:75)`。在此产物中，PC `0xf08a90` 读取对象基址加 16 字节，实际访问地址为 `0x10`，确认 JSON 接收对象为空。数据库挂起操作返回后，路由在编码已提交的回执时崩溃，后续连接被拒绝，发送端无法收齐确认。不能从缺失回执推断业务未生效。这里定位到应用调用点及空引用，未判定为特定 Kotlin 编译器或运行时缺陷。
+
+[修复 e718e497](https://github.com/netonframework/neton/commit/e718e497) 沿用 [DC-23](./2026-12-15-m1-recovery.md) 的做法，在注册路由之前构造默认配置的 `inboxJson`，由闭包保留，供 receive 和 lookup 解码请求、编码回执。协议、事务、时钟和重试策略均保持原样。[同设置修复对照](https://github.com/netonframework/neton/actions/runs/50284982705/job/155100506145) 三组独立数据库均通过。诊断信号处理器只存在于隔离分支。
+
+在 `tools/ci/durable_outbox_dispatch.py --clock-jumps-only` 中使用 300 秒断网和独立发送端 SQL 时钟。恢复后必须交付 25 条消息、每条尝试 3 次、并发峰值 2。再对每条原始报文执行一次 lookup 和一次 receive，要求身份、回执 ID 和 SUCCEEDED 状态一致，进程存活，账本余额 75、应用次数 25。macOS ARM64 Release 已通过 60 秒和 300 秒验证。真实主机调时仍独立待验。
+
+## RC-01～06 初次工作流记录
 
 框架 `840a3202` 后追加 `01a6873b`，补齐 HEAD 保活测试的单名额释放等待和接收进程退出诊断。[Backend CI 第三轮](https://github.com/netonframework/neton/actions/runs/50120419648/attempts/3) 汇总 34/34 通过，包含 Durable 六组、Release 成本、ABI、签名、三平台候选应用和发布门禁。前两轮存在 Maven Central 429、接收端异常退出以及 macOS ARM64 托管容量不足，后续按失败任务和依赖重跑。文档 `e146cc3` 的 [Pages](https://github.com/netonframework/netonframework.github.io/actions/runs/50111711726) 与 [密钥扫描](https://github.com/netonframework/netonframework.github.io/actions/runs/50111711639) 通过。以上 CI 不覆盖随后本地添加的 RC-07～11 探针。
+
+## DC-11 修复回归
+
+- macOS ARM64 跑过 Durable 12 项、Saga 27 项，Delivery 22 个、Saga 13 个、Result 7 个集成脚本和 115 项 CI 工具测试。本机没有 MinIO，涉及它的成本脚本未在本地完成，使用同提交的 Linux 结果。
+- [e718e497](https://github.com/netonframework/neton/actions/runs/50286910653) 的 Durable 六组与 Release 成本通过。Linux x64 KSP 依赖下载遭遇 Maven Central 429。
+- `4dbe9238` 在回归脚本中增加回执重放通过日志。[HTTP](https://github.com/netonframework/neton/actions/runs/50290091088/job/155117773154)、[Delivery](https://github.com/netonframework/neton/actions/runs/50290091088/job/155122519932)、[Saga](https://github.com/netonframework/neton/actions/runs/50290091088/job/155122519584)、[Result](https://github.com/netonframework/neton/actions/runs/50290091088/job/155122519549)、[Objects](https://github.com/netonframework/neton/actions/runs/50290091088/job/155122519605)、[Uploads](https://github.com/netonframework/neton/actions/runs/50290091088/job/155122519695) 和 [Release 成本、MinIO 与 DC-11](https://github.com/netonframework/neton/actions/runs/50290091088/job/155117773207) 全部通过，Linux x64 KSP 恢复通过。
+- [主分支](https://github.com/netonframework/neton/actions/runs/50290091088)和[同提交复验](https://github.com/netonframework/neton/actions/runs/50294165018)均遇到 macOS ARM64 runner 未分配，Reference release 和 Published transport stability 被取消，依赖的 Linux ARM64 原生传输检查跳过。完整发布门禁仍待复验。
