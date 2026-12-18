@@ -85,9 +85,21 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 | DOC-04 | macOS ARM64 实测显式 dev、缺省、prod、未知环境和路径覆盖。检查 JSON、页面与脚本，隐藏业务路由可独立请求。挂载冲突与未解析安全策略拒绝导出。Chromium 静态页面可见支付操作，加载时无外部请求，AI、客户端与执行按钮关闭 | 停机后的资源回收指标和受保护生产发布；本版生产始终关闭 |
 | DOC-05 | neton-application/tests/typed 编译支付模块 784cd222 的 moneyDeliveryOf 并加载真实 PostgreSQL schema。Redocly 2.84.0 校验和生成客户端，TypeScript 5.9.3 strict 编译，真实 HTTP 验证单笔、批量、错误和别名 | Doc 测试源码已交叉编译到 Linux x64、Linux ARM64、MinGW x64。[支付联测与 KSP 增量验收](./release-evidence/2026-12-19-phase1.md)已在 macOS ARM64、Linux x64 和 Windows x64 通过。[OA-01～28 逐项证据与缺口](./release-evidence/2026-12-19-doc05.md) |
 
+### 多轮生成和编译诊断
+
+同次 KSP 调用内，Controller 以全限定名去重。早轮缺少 DTO 时延后处理，在新一轮重新取得符号。生成器重新构建路由片段并保留其他领域的贡献，结束时只写出一份注册和模块入口。运行入口、离线入口都委托同一份路由代码。输出按全部源文件聚合，Gradle 缓存命中直接恢复生成文件。该方案增加了无关源文件改动时的重建范围。模块锚点及约定 bootstrap、migration 仍在首轮识别。
+
+- 类型始终无法解析时报告 `NETON_CONTROLLER_UNRESOLVED`，检查列出的 Controller 及 DTO 的生成依赖。
+- 开启 `neton.contractMetadata` 时，同一编译单元重复声明非空 `@ApiOperation.id` 报 `NETON_DOC_DUPLICATE_ID`，包含两处方法和源码行。跨模块及隐式 ID 仍在最终装配校验。
+- 合并类与方法注解后，匿名与强制登录、新鲜认证或权限约束并存时报 `NETON_DOC_SECURITY`。部署时的有效安全策略仍由 profile 验证。
+
+### 类型化 DSL
+
+`neton-routing` 提供静态无输入的 `getJson(path, serializer, handler)`。运行时用传入的 serializer 编码 JSON 并输出默认字段，离线读取同一 serializer 的 descriptor。应使用与实际 JSON 形状一致的生成式 serializer。字段别名、响应信封和挂载规则复用 Controller 的导出路径。普通动态路由缺少 wire 信息时拒绝导出，未注册到离线入口的动态来源仍需应用显式声明。
+
 ### 映射规则
 
-- `@Query("ref_id") id: Long` 的传输名是 ref_id。支持 String、Boolean、Int、Long 和重复键 List，数组用 form/explode。单值读取首值，空白视为缺失。不可空且无缺省的必填数字缺失或格式错误返回 400；可空与有缺省值的参数继续使用原转换器的行为。无法证明的默认值、类型和绑定会阻止导出。
+- `@Query("ref_id") id: Long` 的传输名是 ref_id。支持 String、Boolean、Int、Long 和重复键 List，Int 与 Long 的标量及列表元素与 DTO 共用有符号 32/64 位上下界，数组用 form/explode。单值读取首值，空白视为缺失。不可空且无缺省的必填数字缺失或格式错误返回 400；可空与有缺省值的参数继续使用原转换器的行为。无法证明的默认值、类型和绑定会阻止导出。
 - 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
 - 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的 ValidationException 映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
 - 静态发布只部署 public 目录。report.json 含私有路径和排除原因。只有来自同一目标、同一挂载与安全配置的结果才可比较。结构摘要用于比较 OpenAPI 结构，不能证明二进制、运行期中间件和依赖图一致。完整发布继续使用 openapi_bundle.py 与 Gradle link inventory。

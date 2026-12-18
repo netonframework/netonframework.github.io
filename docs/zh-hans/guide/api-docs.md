@@ -128,3 +128,24 @@ python3 tools/ci/neton_doc.py export.jsonl build/reference
 支付验收工程使用 `@Query("ref_id") @ApiField("业务编号", example = "1") id: Long`。缺失或非法值通过框架校验返回 HTTP 400，可用 `@ApiResponse(400, "业务编号缺失或格式错误")` 记录。批量查询用 `@Query ids: List<Long>`，请求格式为 `?ids=1&ids=2`。业务自定义 404 映射仍待支持。
 
 [查看设计规范与验收清单](https://github.com/netonframework/netonframework.github.io/blob/main/docs/zh-hans/spec/doc.md)
+
+## 静态 JSON GET 的 DSL 写法
+
+在已依赖 `neton-routing` 和 Kotlin 序列化插件的模块中，把路由声明放入同一个函数。模块的运行入口和 `registerContractRoutes(engine)` 各调用一次 `engine.receiptRoutes()`，离线导出不会调用业务闭包。
+
+```kotlin
+import kotlinx.serialization.Serializable
+import neton.core.interfaces.RequestEngine
+import neton.routing.getJson
+
+@Serializable
+data class Receipt(val id: Long, val count: Int = 0)
+
+fun RequestEngine.receiptRoutes() {
+    getJson("/latest", Receipt.serializer()) {
+        Receipt(id = 42)
+    }
+}
+```
+
+当前只支持无参数静态路径。需要绑定路径变量、查询或请求体时继续使用 Controller。已有 `get` 路由仍可运行，贡献到离线入口但缺少元数据时会报告 `NETON_OPENAPI_METADATA`。
