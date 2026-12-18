@@ -83,7 +83,7 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 | DOC-02 | 六注解、显式 ID、SerialName、字段说明、隐藏原因、重复状态检查。KDoc 开关切换后，摘要和参数说明按预期变化，关闭后恢复相同字节，结构摘要相同。支付工程临时副本验证第三方同名注解、属性冲突、响应类型错误、增删 Controller 和缓存恢复 | 跨模块、跨目标删除和缓存恢复矩阵 |
 | DOC-03 | 生成两行 JSON，首行是文档，次行是私有覆盖记录。打包脚本输出静态页面、本地资源、兼容性初筛与摘要 | 依赖图绑定与完整兼容性分类仍需独立发布门禁。未贡献的动态 DSL 无法通过离线扫描发现 |
 | DOC-04 | macOS ARM64 实测显式 dev、缺省、prod、未知环境和路径覆盖。检查 JSON、页面与脚本，隐藏业务路由可独立请求。挂载冲突与未解析安全策略拒绝导出。Chromium 静态页面可见支付操作，加载时无外部请求，AI、客户端与执行按钮关闭 | 停机后的资源回收指标和受保护生产发布；本版生产始终关闭 |
-| DOC-05 | neton-application/tests/typed 编译支付模块 bc65181d 的 moneyDeliveryOf 并加载真实 PostgreSQL schema。Redocly 2.84.0 校验和生成客户端，TypeScript 5.9.3 strict 编译，真实 HTTP 验证单笔、批量、错误和别名 | Doc 测试源码已交叉编译到 Linux x64、Linux ARM64、MinGW x64。支付联测仅在 macOS ARM64 运行。OA-01～28 逐项证据仍需补齐 |
+| DOC-05 | neton-application/tests/typed 编译支付模块 784cd222 的 moneyDeliveryOf 并加载真实 PostgreSQL schema。Redocly 2.84.0 校验和生成客户端，TypeScript 5.9.3 strict 编译，真实 HTTP 验证单笔、批量、错误和别名 | Doc 测试源码已交叉编译到 Linux x64、Linux ARM64、MinGW x64。[支付联测与 KSP 增量验收](./release-evidence/2026-12-19-phase1.md)已在 macOS ARM64、Linux x64 和 Windows x64 通过。OA-01～28 逐项证据仍需补齐 |
 
 ### 映射规则
 
