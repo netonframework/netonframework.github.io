@@ -87,6 +87,8 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 
 ### 多轮生成和编译诊断
 
+内置处理器以本次 KSP 的 `CodeGenerator` 对象身份共享片段，只在本次编译内再按 moduleId 分组。两个同名模块即使处在同一个 JVM，也各自维护导入、注册、统计、顶层声明和路由。处理完成或出错后释放本次关联。弱引用仅用于回收中断后遗留的关联。旧 `ModuleFragmentSink` 的静态访问入口保留二进制签名，其独立数据不会注入框架内置处理器。外部处理器应生成带注解的源码。
+
 同次 KSP 调用内，Controller 以全限定名去重。早轮缺少 DTO 时延后处理，在新一轮重新取得符号。生成器重新构建路由片段并保留其他领域的贡献，结束时只写出一份注册和模块入口。运行入口、离线入口都委托同一份路由代码。输出按全部源文件聚合，Gradle 缓存命中直接恢复生成文件。该方案增加了无关源文件改动时的重建范围。模块锚点及约定 bootstrap、migration 仍在首轮识别。
 
 - 类型始终无法解析时报告 `NETON_CONTROLLER_UNRESOLVED`，检查列出的 Controller 及 DTO 的生成依赖。
@@ -103,6 +105,12 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 - 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
 - 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的 ValidationException 映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
 - 静态发布只部署 public 目录。report.json 含私有路径和排除原因。只有来自同一目标、同一挂载与安全配置的结果才可比较。结构摘要用于比较 OpenAPI 结构，不能证明二进制、运行期中间件和依赖图一致。完整发布继续使用 openapi_bundle.py 与 Gradle link inventory。
+
+### 静态目录完整性
+
+`package_doc` 开始时移除上次的私有完成记录，在临时目录生成文件，再复制到输出目录并逐一核对。最后原子替换 `report.json`。发布前用 `verify_package(target)` 检查 `publicSha256` 对应的完整文件集合，包括 index.html、openapi.json、doc-assets/scalar.js 和 doc-assets/LICENSE。缺件、额外文件、符号链接、摘要不匹配或没有报告均拒绝使用。只部署通过验证的 public 目录。
+
+此处原子替换的是完成记录，整个目录没有原子切换。每次构建使用独立输出目录，不能将正在写入的目录直接作为在线站点。报告与文件来自同一受信构建，摘要不提供签名认证。
 
 ## 契约发布与消费验收
 
