@@ -148,4 +148,4 @@ fun RequestEngine.receiptRoutes() {
 }
 ```
 
-单个 String 路径参数可写成 `getJson("/receipts/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`，其中 `ReceiptView` 是具有 String 类型 id 的可序列化 DTO。参数名必须与路径中的唯一占位符一致。多参数、数值转换、查询和请求体继续使用 Controller。已有 `get` 路由仍可运行，贡献到离线入口但缺少元数据时会报告 `NETON_OPENAPI_METADATA`。
+单个 String 路径参数可写成 `getJson("/receipts/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`，其中 `ReceiptView` 是具有 String 类型 id 的可序列化 DTO。参数名必须与路径中的唯一占位符一致。多个 String 路径段按顺序传入名称列表，如 `getJson("/shop/{shop}/receipts/{id}", listOf("shop", "id"), ReceiptView.serializer()) { ReceiptView(it.getValue("id")) }`。数值转换、查询和请求体继续使用 Controller。已有 `get` 路由仍可运行，贡献到离线入口但缺少元数据时会报告 `NETON_OPENAPI_METADATA`。

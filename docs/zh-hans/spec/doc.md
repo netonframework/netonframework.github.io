@@ -99,7 +99,7 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 
 `neton-routing` 提供静态无输入的 `getJson(path, serializer, handler)`。运行时用传入的 serializer 编码 JSON 并输出默认字段，离线读取同一 serializer 的 descriptor。应使用与实际 JSON 形状一致的生成式 serializer。字段别名、响应信封和挂载规则复用 Controller 的导出路径。普通动态路由缺少 wire 信息时拒绝导出，未注册到离线入口的动态来源仍需应用显式声明。
 
-单个必填 String 路径段可以用 `getJson("/billing/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`。注册时要求占位符完整占一个路径段、名称与参数一致且仅出现一次。运行时读取路由已解码的 HandlerArgs，离线按相同的 PATH 名称和响应描述导出。查询、请求体和多参数继续交给 Controller。
+单个必填 String 路径段可以用 `getJson("/billing/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`。注册时要求占位符完整占一个路径段、名称与参数一致且仅出现一次。运行时读取路由已解码的 HandlerArgs，离线按相同的 PATH 名称和响应描述导出。多个必填 String 段使用同一重载族，例如 `getJson("/billing/region/{region}/{id}", listOf("region", "id"), ReceiptView.serializer()) { ReceiptView(it.getValue("id")) }`。注册时复制参数列表，拒绝空列表、重复、遗漏、顺序不符和非完整占位符。处理器按名称读值，路径优先于同名查询。数值转换、查询和请求体继续交给 Controller。
 
 启用契约生成后，KSP 对实际绑定名检查空白、重复、路径占位符缺失和被路径遮蔽的查询参数，Header 名忽略大小写。报错 `NETON_DOC_BINDING` 定位到参数。模块路由清单携带显式 operationId，应用只检查选中的模块。冲突时 `NETON_DOC_DUPLICATE_ID` 列出两个模块及方法来源。旧清单缺少 ID 时按空值读取。隐式 ID 取决于最终挂载路径，离线导出再检查全部 ID，冲突提示含两个端点及可用的处理方法。
 
@@ -108,9 +108,23 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 ### 映射规则
 
 - `@Query("ref_id") id: Long` 的传输名是 ref_id。支持 String、Boolean、Int、Long 和重复键 List，Int 与 Long 的标量及列表元素与 DTO 共用有符号 32/64 位上下界，数组用 form/explode。单值读取首值，空白视为缺失。不可空且无缺省的必填数字缺失或格式错误返回 400；可空与有缺省值的参数继续使用原转换器的行为。无法证明的默认值、类型和绑定会阻止导出。
+- Header 与 Cookie 仅导出已验证的 String 绑定。Header 名忽略大小写，重复读取首值，缺失时可空参数为 null、不可空参数为空串，均标为可选。Cookie 缺失时不可空参数返回字段级 400，可空参数为 null。同一 Cookie 头内重复键取末值。两者保留显式空串。带 Kotlin 缺省参数时拒绝推断。只有实际可拒绝的绑定允许声明相应 400。
 - 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。未验证的自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
 - 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的 ValidationException 映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
 - 静态发布只部署 public 目录。report.json 含私有路径和排除原因。只有来自同一目标、同一挂载与安全配置的结果才可比较。结构摘要用于比较 OpenAPI 结构，不能证明二进制、运行期中间件和依赖图一致。完整发布继续使用 openapi_bundle.py 与 Gradle link inventory。
+
+### 独立路由清单
+
+对动态注册和跨模块应用，给 tools/ci/neton_doc.py 传入 `--inventory mounted.json`。输入为应用独立维护或从真实最终挂载采集的 UTF-8 JSON 数组，包含文档范围内所有业务端点和明确排除的端点。例如：
+
+```json
+[
+  {"method":"GET","path":"/payment/{kind}"},
+  {"method":"GET","path":"/payment/internal/status","excluded":"diagnostic"}
+]
+```
+
+按方法和最终路径比较集合，排除原因也须一致。缺少贡献、多余操作、重复键或排除策略漂移都会阻止发布完成记录。独立清单的摘要只进入私有报告。不要用本次导出的 coverage 反向生成清单。省略该参数时仍检查文档和导出台账内部一致性，但无法发现两者同时遗漏的路由。
 
 ### 静态目录完整性
 
