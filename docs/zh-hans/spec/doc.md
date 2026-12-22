@@ -103,7 +103,7 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 
 启用契约生成后，KSP 对实际绑定名检查空白、重复、路径占位符缺失和被路径遮蔽的查询参数，Header 名忽略大小写。报错 `NETON_DOC_BINDING` 定位到参数。模块路由清单携带显式 operationId，应用只检查选中的模块。冲突时 `NETON_DOC_DUPLICATE_ID` 列出两个模块及方法来源。旧清单缺少 ID 时按空值读取。隐式 ID 取决于最终挂载路径，离线导出再检查全部 ID，冲突提示含两个端点及可用的处理方法。
 
-源码可见的生成式泛型 DTO 按具体类型实参解析属性与说明。例如 `ReceiptPage<ReceiptView?>` 的 `List<T>` 保留元素可空性。序列化器的实际 descriptor 决定字段类型。仅对 Long 属性显式允许 kotlinx.serialization.builtins.LongAsStringSerializer，配合 @SerialName("next_id") 输出十进制字符串。普通 Long 查询仍按整数解析，JavaScript 客户端应遵守安全整数范围。星投影、未知 codec 与无法验证的递归结构不推断。
+源码可见的生成式泛型 DTO 按具体类型实参解析属性与说明。例如 `ReceiptPage<ReceiptView?>` 的 `List<T>` 与 `List<List<T>>` 均保留元素可空性。连续列表按每层消耗深度预算，重复 DTO 声明仍按递归拒绝。序列化器的实际 descriptor 决定字段类型。仅对 Long 属性显式允许 kotlinx.serialization.builtins.LongAsStringSerializer，配合 @SerialName("next_id") 输出十进制字符串。普通 Long 查询仍按整数解析，JavaScript 客户端应遵守安全整数范围。星投影、未知 codec 与无法验证的递归结构不推断。
 
 ### 映射规则
 
@@ -152,3 +152,10 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 例如红包发放后通知请求超时，先通过授权的状态接口查询原操作，服务端按相同作用域调用 `findSubmission(key)`。只有支付账本或业务状态明确确认后才展示已完成。生成客户端默认不能因响应丢失自行更换键或重放写入。业务主动开启重试前必须核对接口的幂等约定、期限和请求内容。
 
 逐项证据、适用范围和未完成条件见 [OA-01～28 验收矩阵](./release-evidence/2026-12-19-doc05.md)。
+
+
+### 模块来源与说明冲突
+
+选中模块装配时检查清单中匿名与鉴权、权限、freshAuth 的互斥关系。重复的显式 operationId 同时报告两端模块、来源、方法和路径。旧清单只有处理器名时附带模块入口并标记 source unavailable，不推测行号。未携带 ID 的清单仍依赖挂载后检查。
+
+同一字段的构造参数和属性注解内容相同只保留一次，冲突时 NETON_DOC_FIELD_CONFLICT 列出两个注解的文件名及行号。类标签在前，方法标签按声明顺序去重。路由组继续决定挂载位置。

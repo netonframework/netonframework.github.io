@@ -1,6 +1,6 @@
 # B1 与 B7 · Native 兼容及交付验收设计
 
-设计草案，尚未接入强制发布检查。沿用[架构决策](./native-architecture.md)和[长期 TODO](./roadmap-next.md)。两个任务共用候选制品、固定消费者和证据目录，不给服务端新增运行时依赖。
+首版实现覆盖源码消费者、HTTP 流式行为和支付 Release 分阶段测量。其余条目仍为验收设计。沿用[架构决策](./native-architecture.md)和[长期 TODO](./roadmap-next.md)。两个任务共用候选制品、固定消费者和证据目录，不给服务端新增运行时依赖。
 
 ## B1 兼容清单与最小契约测试套件
 
@@ -25,3 +25,33 @@
 5. **隔离与归档**按提交、目标和轮次隔离日志。检查未启用模块没有连接或后台任务，停机后复用原端口。记录被测二进制摘要、宿主限额、退出及资源数据，不保存连接凭据或真实支付内容。平台缺少原生执行机时按 BLOCKED 记录。
 
 第一步先跑 Linux x64 的最小服务及支付旧消费者，再扩展 macOS ARM64、Linux ARM64 与 Windows x64。现有 CI 的编译与运行通过不能直接替代无 JVM 镜像或旧版本混跑验收。
+
+## 首版复验
+
+在 neton 根目录依次执行，避免两个 Gradle 进程同时写同一 Native 输出目录。
+
+```bash
+python3 tools/ci/verify_abi_policy.py
+./gradlew -Pnetonstream.local=false $(python3 tools/ci/verify_abi_policy.py --gradle-tasks)
+python3 tools/ci/source_compat_gate.py --target macosArm64
+python3 tools/ci/http_tck.py --target macosArm64
+```
+
+- **B1-01** 以 dc3ba3f0 的七个源码样本为本轮基准。consumer-baseline.json 固定其 LF 内容摘要。每例强制执行消费模块编译，负例要求失败任务、文件和错误内容一致。缺失、跳过和无关错误不能通过。build/source-compat/目标/evidence.json 含候选提交、工作树状态、Kotlin 版本、输入及日志摘要。基准文件须独立评审，不允许由候选自动更新。
+- **B1-05** http_tck.py 运行默认 HTTP 实现和故意缓冲的假实现。正例在第二块生成前观察到第一块，负例必须命中首块延迟的断言。报告与 XML 在同目录，缺失、跳过、目标或样本名错误均阻断。当前只覆盖两种实现的流式契约。取消与泄漏注入仍待补。
+- **B7** 使用 neton-application 的 tests/typed/README.md 所列 PAYMENT_COST 命令。根构建监听任务完成事件，仅采集消费模块三个真实执行的任务。按目标写入 phases.json，记录 Kotlin、KSP、Gradle、锁和制品摘要、单次任务耗时及三轮启动到支付首个正确响应的样本。API 预编译时间不计入消费模块。Release 链接含 Native 后端工作，不能等同系统链接器耗时。
+
+当前消费者编译针对源码工程。相邻正式版制品混跑、旧数据双向读写、Linux 无 JVM 镜像及五轮开发态矩阵仍须独立验收。
+
+详见 [B7 三组支付样本与制品摘要](./release-evidence/2026-12-18-rc-transport.md)。
+
+### 2026-12-22 本地结果
+
+- B1-01 在 macOS ARM64 上实际复编 7 个消费者，稳定 API 和显式 opt-in 两例成功，内部 API、HTTP 内部 API、未声明实验 API、旧 ws 和全局身份五例按预期失败。ABI 与清单检查通过。
+- B1-05 默认实现与错误适配器均跑完，负例精确匹配首块被缓冲的断言。工具测试覆盖错误阶段、错误文件、混入额外编译错误、跳过和缺失样本。
+- B1-03 同一套支付请求在已发布的 beta.1 与框架工作树分别运行，真实 PostgreSQL 验证查询、事务回滚、恢复和重放。未验证相邻正式版之间的数据双向兼容。
+- 框架本地 15 个 Native 模块及 KSP 共 1117 项，失败、错误、跳过均为 0，工具测试 131 项通过。应用 7386277 按锁文件独立复建，system 95、account 34、member 10，应用链接和身份域会话 E2E 60 项均通过。以上记录与 GitHub 托管执行机结果分开。
+
+### 已推送基线的独立复核
+
+[应用 7386277](https://github.com/neton-application/neton-application/actions/runs/51014336435) 第三轮 Backend CI 成功，包含 Linux Release、模块测试、Outbox PostgreSQL 与安全 E2E。[框架 dc3ba3f0](https://github.com/netonframework/neton/actions/runs/51012646839) 的 macOS ARM64 托管作业遇到执行机未接单。另用该 SHA 的独立本地检出复跑 ABI 全清单、MySQL、SQLite、七个源码样本以及正式依赖的 Doc、HTTP 和 WebSocket，均通过。Reference Release 使用另一份全新检出，两次构建、两轮健康运行各至少 60 秒，退出码 0、端口关闭、数据库连接清零。该记录只补充同提交本地证据。
