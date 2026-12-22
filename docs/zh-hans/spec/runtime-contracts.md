@@ -1,5 +1,7 @@
 # Kotlin 2.5 跨层运行契约
 
+[服务端架构原则与验收规范](./native-architecture.md) 明确 Kotlin/Native 是唯一的服务端运行时方向。构建工具、上游测试和客户端目标独立管理。
+
 > 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。出站客户端由应用关闭。投递使用宿主拥有的协程，订阅实例可被并发调用，DbContext 只在单次 Inbox 事务内使用。
 
 本规范约束 Neton、Actor、msgtrans 和 IO 的本地调用。独立库无须引用 Neton，宿主在调用边界传递剩余时长。沿用[并发与背压](./concurrency.md)的应用、Service、管线和下游资源分层。

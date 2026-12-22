@@ -129,7 +129,7 @@ python3 tools/ci/neton_doc.py export.jsonl build/reference
 
 [查看设计规范与验收清单](https://github.com/netonframework/netonframework.github.io/blob/main/docs/zh-hans/spec/doc.md)
 
-## 静态 JSON GET 的 DSL 写法
+## JSON GET 的 DSL 写法
 
 在已依赖 `neton-routing` 和 Kotlin 序列化插件的模块中，把路由声明放入同一个函数。模块的运行入口和 `registerContractRoutes(engine)` 各调用一次 `engine.receiptRoutes()`，离线导出不会调用业务闭包。
 
@@ -148,4 +148,4 @@ fun RequestEngine.receiptRoutes() {
 }
 ```
 
-当前只支持无参数静态路径。需要绑定路径变量、查询或请求体时继续使用 Controller。已有 `get` 路由仍可运行，贡献到离线入口但缺少元数据时会报告 `NETON_OPENAPI_METADATA`。
+单个 String 路径参数可写成 `getJson("/receipts/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`，其中 `ReceiptView` 是具有 String 类型 id 的可序列化 DTO。参数名必须与路径中的唯一占位符一致。多参数、数值转换、查询和请求体继续使用 Controller。已有 `get` 路由仍可运行，贡献到离线入口但缺少元数据时会报告 `NETON_OPENAPI_METADATA`。

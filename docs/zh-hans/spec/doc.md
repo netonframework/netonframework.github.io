@@ -99,10 +99,16 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 
 `neton-routing` 提供静态无输入的 `getJson(path, serializer, handler)`。运行时用传入的 serializer 编码 JSON 并输出默认字段，离线读取同一 serializer 的 descriptor。应使用与实际 JSON 形状一致的生成式 serializer。字段别名、响应信封和挂载规则复用 Controller 的导出路径。普通动态路由缺少 wire 信息时拒绝导出，未注册到离线入口的动态来源仍需应用显式声明。
 
+单个必填 String 路径段可以用 `getJson("/billing/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`。注册时要求占位符完整占一个路径段、名称与参数一致且仅出现一次。运行时读取路由已解码的 HandlerArgs，离线按相同的 PATH 名称和响应描述导出。查询、请求体和多参数继续交给 Controller。
+
+启用契约生成后，KSP 对实际绑定名检查空白、重复、路径占位符缺失和被路径遮蔽的查询参数，Header 名忽略大小写。报错 `NETON_DOC_BINDING` 定位到参数。模块路由清单携带显式 operationId，应用只检查选中的模块。冲突时 `NETON_DOC_DUPLICATE_ID` 列出两个模块及方法来源。旧清单缺少 ID 时按空值读取。隐式 ID 取决于最终挂载路径，离线导出再检查全部 ID，冲突提示含两个端点及可用的处理方法。
+
+源码可见的生成式泛型 DTO 按具体类型实参解析属性与说明。例如 `ReceiptPage<ReceiptView?>` 的 `List<T>` 保留元素可空性。序列化器的实际 descriptor 决定字段类型。仅对 Long 属性显式允许 kotlinx.serialization.builtins.LongAsStringSerializer，配合 @SerialName("next_id") 输出十进制字符串。普通 Long 查询仍按整数解析，JavaScript 客户端应遵守安全整数范围。星投影、未知 codec 与无法验证的递归结构不推断。
+
 ### 映射规则
 
 - `@Query("ref_id") id: Long` 的传输名是 ref_id。支持 String、Boolean、Int、Long 和重复键 List，Int 与 Long 的标量及列表元素与 DTO 共用有符号 32/64 位上下界，数组用 form/explode。单值读取首值，空白视为缺失。不可空且无缺省的必填数字缺失或格式错误返回 400；可空与有缺省值的参数继续使用原转换器的行为。无法证明的默认值、类型和绑定会阻止导出。
-- 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
+- 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。未验证的自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
 - 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的 ValidationException 映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
 - 静态发布只部署 public 目录。report.json 含私有路径和排除原因。只有来自同一目标、同一挂载与安全配置的结果才可比较。结构摘要用于比较 OpenAPI 结构，不能证明二进制、运行期中间件和依赖图一致。完整发布继续使用 openapi_bundle.py 与 Gradle link inventory。
 
