@@ -139,7 +139,7 @@ python3 -B -m unittest discover -s tools/ci
 
 ## RT · 1.2.0 可选 retcd 接入
 
-retcd 是独立进程。Neton 的服务端运行时仍为 Kotlin/Native，使用可选的 `neton-retcd` 接入。core、Consul 和默认应用不依赖 msgtrans。模块使用 msgtrans-kotlin 0.5.1，和 Rust msgtrans 2.0.0 通过 TCP Request/Response 互通。v1 仅支持同机回环明文，适用于受信任的开发环境。不能将监听端口公开，也不承诺兼容 etcdctl。
+retcd 是独立进程。Neton 的服务端运行时仍为 Kotlin/Native，使用可选的 `neton-retcd` 接入。core、Consul 和默认应用不依赖 msgtrans。模块使用 msgtrans-kotlin 0.5.1，和 Rust msgtrans 2.0.0 通过 TCP Request/Response 互通。回环明文仅用于可信本机。非回环要求 TLS 和已启用的鉴权。已删除客户端 gRPC 入口和旧 ctl。内部 OpenRaft peer 仍依赖 tonic，客户端不兼容 etcdctl。
 
 ### 注册与发现
 
@@ -178,6 +178,29 @@ externalConfig(
 
 Watch 从快照 R 后的 R+1 读取变更。等待超时保留游标，收到变更或压缩通知重取快照。通知只触发重新校验，不能作为可靠事件消费。轮询负责兜底。错误版本保留最后有效值。动态配置校验与启动静态项沿用 B5，禁止在配置文档里存放令牌。
 
-### 验收证据与边界
+### RT-06 加密接入
 
-Neton 仓库的 `tools/ci/retcd-interop.py` 要求独立的 retcd 二进制和 Native 测试程序，使用临时目录、三个回环端口、真实 readyz 和 SIGTERM。必须收到 RETCD_LIVE_OK、RETCD_RESTART_OK 两个执行标记，监控开启时不得出现未干净关闭告警。普通模块测试不代替实连。macOS ARM64 已实跑，Linux x64/ARM64 仅编译与 ABI，Windows 等待 msgtrans 的对应产物。多节点网络故障、远程加密客户端与生产容量没有纳入本次承诺。
+先在可信回环环境配置用户、最小权限并启用鉴权，再用原数据目录、`--initial-cluster-state existing`、`--client-addr`、`--cert-file` 和 `--key-file` 启动。非回环禁止关闭鉴权。监控端口仅供本机使用。跨机器部署需单独保护 peer 链路，客户端证书配置不覆盖节点通信。
+
+```kotlin
+withRetcdTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
+    val source = client.config("orders")
+    val revision = source.currentRelease()
+    source.readRelease(revision)
+}
+```
+
+信任根与令牌经部署环境注入。TLS 验证服务端证书及 DNS 或 IP 身份，鉴权使用用户令牌。握手失败直接报错，禁止回退明文。该入口不提供客户端证书认证。
+
+### RT-07、RT-08 验收证据与边界
+
+在 Neton 仓库运行 `tools/ci/retcd-interop.py <retcd> <test.kexe>`。脚本创建临时目录、证书及凭据，等待 readyz 后运行真实 Native 测试程序。验收要求同时出现以下标记。
+
+| 标记 | 断言 |
+| --- | --- |
+| RETCD_LIVE_OK | 配置与服务发现、CAS、Watch 和租约通过，SIGTERM 后存储干净关闭 |
+| RETCD_RESTART_OK | 原目录重启后数据可读，启用鉴权后拒绝未授权读取 |
+| RETCD_TLS_OK | 错误信任根被拒绝，正确证书下获取令牌并完成 v3 到 v4 更新 |
+| RETCD_CLUSTER_OK | 三进程选主，强杀主节点，多数派重选并 CAS，原主重启后三节点分别本地读取新值 |
+
+macOS ARM64 已实跑回环 TLS 和同机三节点。Linux x64 工作流在临时运行器上指定非回环 IPv4，固定服务端提交，单独验收执行结果。集群脚本显式选择新主，尚未验证客户端自动切主、跨主机网络分区、生产容量或多机 TLS。Linux ARM64 只有编译及 ABI 证据，Windows 等待 msgtrans 产物。
