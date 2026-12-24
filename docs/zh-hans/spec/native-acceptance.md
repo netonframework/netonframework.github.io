@@ -68,6 +68,8 @@ python3 tools/ci/http_tck.py --target macosArm64
 
 可选加 `--configuration-cache`。首次填充后要求余下 24 次链接任务调用均复用配置。保留 `--no-build-cache` 和原有任务状态、响应、进程退出检查。只对已验证的宿主工具链启用。跨编译时依赖工具下载的任务仍保留延迟查找。
 
+连续编辑时可在上述 `PAYMENT_DEBUG=1` 命令上固定 `--configuration-cache` 和 worker 数，分别传 `-Pkotlin.incremental.native=false` 与 `-Pkotlin.incremental.native=true`。检查 `baseline/feedback.json` 与 `incremental/feedback.json` 的 `nativeIncrementalRequested`、锁摘要和任务状态。每组五轮，clean、logic、dto、rebuild 各应实际链接五次，restart 应为零次且 `medianLinkMs` 为空。保留完整反馈时间与冷构建成本，逐轮验证支付响应、退出、端口及数据库连接回收。开发者按需开启，保持 CI 和 Release 默认策略。
+
 每次编辑必须改变制品摘要。任务缺失、重复、状态错误、旧值、回收失败均判失败。保存 feedback.json 和分轮日志。[分段结果与限制](./release-evidence/2026-12-18-rc-transport.md#b7-debug)。后续分别验证 Native 后端与链接成本、隔离 Linux 无 JDK 交付。
 
 在相同命令上增加环境变量 `PAYMENT_RESTART=1`，由测试控制配置缓存开关。对同一份临时源码，先预热两条构建路径并实际请求一次，再轮换运行 checked、cached、direct 各五次。前两条校验五个任务均未执行，cached 还要命中配置缓存。direct 只在本轮私有目录内复启刚验证的二进制。三条路径计入 SHA-256 校验和首次正确响应，另存 restart.json。源码修改必须重新构建。

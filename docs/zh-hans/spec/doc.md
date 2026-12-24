@@ -68,7 +68,7 @@ Controller + DTO + KDoc → neton-ksp → 模块契约片段 ┐
 | `@ApiOperation("查询角色", id = "players.get", description = "…", tags = ["角色"])` | 方法。首参数为 summary，其余可选。缺省 ID 从稳定挂载身份派生，显式 ID 冲突时拒绝构建 |
 | `@ApiModel("角色信息")` | DTO 或枚举说明，不改变 schema 身份与传输格式 |
 | `@ApiField("角色编号")` | 已绑定参数、可序列化属性、枚举成员及对应构造参数。按最终 wire 字段合并，冲突报告两处来源 |
-| `@ApiResponse(400, "请求参数错误")` | HTTP 方法，可重复。200 可选 `body = PlayerInfo::class` 核对实际返回类型，400 沿用框架错误体。当前支持成功 200 和可证明的参数校验 400，其他状态拒绝导出 |
+| `@ApiResponse(400, "请求参数错误")` | HTTP 方法，可重复。200 可选 `body = PlayerInfo::class` 核对实际返回类型，400 沿用框架错误体。当前支持成功 200 和可证明的参数或 JSON 绑定错误 400，其他状态拒绝导出 |
 | `@ApiHidden` | Controller 或方法。从选定受众文档排除并保留来源及原因。类级隐藏覆盖方法。运行时路由与授权不变 |
 
 KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=true` 后才允许回退，非空显式说明优先。方法首段补摘要，余文补描述，`@param` 与 `@property` 补字段说明。缺失时保留结构，不编造业务意图。`@Deprecated` 表示弃用。`@SerialName` 决定传输名称，`@Transient` 不导出。文档注解无权调整绑定、校验、鉴权、响应码或媒体类型。路径和类型不重复声明。对有泛型或自定义序列化的响应，类型令牌不足时要求经过验证的显式映射。
@@ -105,6 +105,14 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 
 KSP 遇到有默认值且无校验规则的序列化 `@Transient` 属性时跳过其内部类型，生成文档和实际 JSON 都必须省略该属性。可见属性继续检查真实 codec。旧清单仅在含有效文件名和正行号时视为有坐标，方法签名的括号不算坐标。显式 ID 跨模块在装配时检查，隐式 ID 在挂载后检查，冲突须同时给出两个端点。
 
+启用契约生成且消费端提供 `ControllerWireSource` 时，KSP 为每个有位置的处理器生成可选的源码定位方法。仅异常诊断读取文件名及行号，不记录绝对路径，不写入 OpenAPI，不参与 operationId。无此接口的旧依赖保留处理器名、组和最终路由。构建时挂载后报出重复 ID 的双方来源。
+
+### 绑定错误与实际响应
+
+- 可证明的参数拒绝自动生成 HTTP 400，`@ApiResponse` 可改说明。带 JSON 请求体时，媒体类型拒绝对应 10102，解码失败对应 10105。必填参数或可映射的校验规则可返回 10100。错误码按有效分支生成 const 或 enum。错误响应使用 application/json。HEAD 不生成错误内容体。
+- 安全替代项按 OR 求值，每一项内的凭据按 AND 求值。匿名分支使用空对象。绑定取决于实际认证器，不能通过名字推导凭据关系。Kotlin 字符串长度、整串正则与邮箱校验不能直接映射为 JSON Schema 的长度、pattern 或 format，缺少精确映射时拒绝导出。
+- 返回值与已提交的原始响应分别描述。静态声明须匹配状态码和媒体类型。独立编码器、流式处理器等缺少有效元数据时必须显式排除或提供可验证的契约。已提交后抛错不能追加第二份错误响应。
+
 同一方法的 @ApiResponse 状态不得重复。重复声明编译报 NETON_DOC_DUPLICATE_RESPONSE 并列出两处位置。空白说明、非 200/400 状态、400 自定义 body 在编译期拒绝。最终装配再核对 400 是否由绑定或校验产生，并排除 HEAD。旧二进制与手工贡献的元数据仍须经过导出检查。
 
 单个必填 String 路径段可以用 `getJson("/billing/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`。注册时要求占位符完整占一个路径段、名称与参数一致且仅出现一次。运行时读取路由已解码的 HandlerArgs，离线按相同的 PATH 名称和响应描述导出。多个必填 String 段使用同一重载族，例如 `getJson("/billing/region/{region}/{id}", listOf("region", "id"), ReceiptView.serializer()) { ReceiptView(it.getValue("id")) }`。注册时复制参数列表，拒绝空列表、重复、遗漏、顺序不符和非完整占位符。处理器按名称读值，路径优先于同名查询。数值转换、查询和请求体继续交给 Controller。
@@ -118,7 +126,7 @@ KSP 遇到有默认值且无校验规则的序列化 `@Transient` 属性时跳�
 - `@Query("ref_id") id: Long` 的传输名是 ref_id。支持 String、Boolean、Int、Long 和重复键 List，Int 与 Long 的标量及列表元素与 DTO 共用有符号 32/64 位上下界，数组用 form/explode。单值读取首值，空白视为缺失。不可空且无缺省的必填数字缺失或格式错误返回 400；可空与有缺省值的参数继续使用原转换器的行为。无法证明的默认值、类型和绑定会阻止导出。
 - Header 与 Cookie 仅导出已验证的 String 绑定。Header 名忽略大小写，重复读取首值，缺失时可空参数为 null、不可空参数为空串，均标为可选。Cookie 缺失时不可空参数返回字段级 400，可空参数为 null。同一 Cookie 头内重复键取末值。两者保留显式空串。带 Kotlin 缺省参数时拒绝推断。只有实际可拒绝的绑定允许声明相应 400。
 - 普通生成式 Serializable DTO、枚举与列表从 serializer 描述推导结构。别名按 wire 字段合并，枚举说明用 x-enum-descriptions。未验证的自定义 serializer、未映射校验、复杂泛型不推断。仅有文档注解不产生运行期校验。
-- 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的 ValidationException 映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
+- 200 沿用真实 ApiEnvelope 和返回类型。400 只允许框架已知的参数校验、JSON 解码和媒体类型拒绝映射，错误 data 为 null，字段错误在 errors。重复状态、伪造错误体、未知响应或未证明的鉴权映射均失败。
 - 静态发布只部署 public 目录。report.json 含私有路径和排除原因。只有来自同一目标、同一挂载与安全配置的结果才可比较。结构摘要用于比较 OpenAPI 结构，不能证明二进制、运行期中间件和依赖图一致。完整发布继续使用 openapi_bundle.py 与 Gradle link inventory。
 
 ### 独立路由清单
