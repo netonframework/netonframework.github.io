@@ -70,6 +70,12 @@ python3 tools/ci/http_tck.py --target macosArm64
 
 连续编辑时可在上述 `PAYMENT_DEBUG=1` 命令上固定 `--configuration-cache` 和 worker 数，分别传 `-Pkotlin.incremental.native=false` 与 `-Pkotlin.incremental.native=true`。检查 `baseline/feedback.json` 与 `incremental/feedback.json` 的 `nativeIncrementalRequested`、锁摘要和任务状态。每组五轮，clean、logic、dto、rebuild 各应实际链接五次，restart 应为零次且 `medianLinkMs` 为空。保留完整反馈时间与冷构建成本，逐轮验证支付响应、退出、端口及数据库连接回收。开发者按需开启，保持 CI 和 Release 默认策略。
 
+### macOS 执行机与验收范围
+
+- 框架 Backend CI 把 macOS ARM64 的发布依赖校验、Doc、HTTP、WebSocket 测试及 WebSocket 执行标记放入 `api-abi`，先归档 transport-stability-macosArm64 报告再运行 ABI 变体。Linux 与 Windows 继续在 transport-stability 矩阵中执行。发布汇总仍同时要求这两个作业成功，签名候选与消费者保持隔离。
+- 应用 Backend CI 在 build-and-test 内复用同一个二进制、PostgreSQL 和 Redis。先运行三个模块单测与链接，再执行 outbox-postgres-contract、security-e2e 及临时库清理断言。服务就绪后即使 Outbox 失败也执行安全测试，任何失败保持红灯。Linux Release 独立执行。外部必需检查若引用旧作业名，应核对合并后的名称。
+- 以 GitHub 的作业注释区分执行机未接单和测试失败。合并减少排队次数，不能保证托管容量。执行中超时与调度失败分开处理，跳过、取消不能作为验收通过。
+
 每次编辑必须改变制品摘要。任务缺失、重复、状态错误、旧值、回收失败均判失败。保存 feedback.json 和分轮日志。[分段结果与限制](./release-evidence/2026-12-18-rc-transport.md#b7-debug)。后续分别验证 Native 后端与链接成本、隔离 Linux 无 JDK 交付。
 
 在相同命令上增加环境变量 `PAYMENT_RESTART=1`，由测试控制配置缓存开关。对同一份临时源码，先预热两条构建路径并实际请求一次，再轮换运行 checked、cached、direct 各五次。前两条校验五个任务均未执行，cached 还要命中配置缓存。direct 只在本轮私有目录内复启刚验证的二进制。三条路径计入 SHA-256 校验和首次正确响应，另存 restart.json。源码修改必须重新构建。

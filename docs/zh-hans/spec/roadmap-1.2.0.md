@@ -1005,7 +1005,7 @@ AI gateway 的模型路由、计费和协议转换是业务产品，不等于通
 - [x] DOC-02 六注解、序列化别名和 KDoc 显式回退已接通，开关往返验证通过。
 - [x] DOC-03 导出文档、私有覆盖清单、静态资源、结构摘要与差异初筛。
 - [x] DOC-04 显式开发环境 doc()、路径覆盖、本地 Scalar 与环境隔离通过 HTTP 联测，Chromium 验证静态页面无外部请求。
-- [ ] DOC-05 支付三平台与 Billing 客户端联调通过。[逐项验收矩阵](./release-evidence/2026-12-19-doc05.md)覆盖 OA-01～28。OA-24 已验证真实跨轮生成、未解析失败及换目录缓存恢复。静态 JSON GET、同模块显式 ID 与鉴权冲突、整数上下界已补。OA-20、23、25 在本地 macOS ARM64 和 Linux x64 KSP 生成范围通过，含同名编译隔离、完整工程缓存恢复和逐步 clean 对照。e56e60ad 四平台 KSP 增量作业通过。OA-01～03 已补单路径参数 DSL、查询别名冲突、具体泛型可空元素、LongAsStringSerializer 和跨模块显式 ID 诊断。OA-01、13 本地通过，含多参数路径、显式独立清单及绑定边界。当前 15 项通过、13 项部分通过。OA-02、10 已完成 Billing 字段边界、泛型与自定义序列化、支付标签合并和嵌套 DSL 对照。OA-03、11、19 已验证挂载冲突双位置、认证组合与独立编码。OA-06、22 已补请求拒绝、原始 201、流式异常和取消，继续核对认证错误输出。B1 取消与泄漏测试、B7 配置缓存和重启对照见 [Native 验收](./native-acceptance.md)。
+- [ ] DOC-05 支付三平台与 Billing 客户端联调通过。[逐项验收矩阵](./release-evidence/2026-12-19-doc05.md)覆盖 OA-01～28。OA-24 已验证真实跨轮生成、未解析失败及换目录缓存恢复。静态 JSON GET、同模块显式 ID 与鉴权冲突、整数上下界已补。OA-20、23、25 在本地 macOS ARM64 和 Linux x64 KSP 生成范围通过，含同名编译隔离、完整工程缓存恢复和逐步 clean 对照。e56e60ad 四平台 KSP 增量作业通过。OA-01～03 已补单路径参数 DSL、查询别名冲突、具体泛型可空元素、LongAsStringSerializer 和跨模块显式 ID 诊断。OA-01、13 本地通过，含多参数路径、显式独立清单及绑定边界。当前 17 项通过、11 项部分通过。OA-02、10 已完成 Billing 字段边界、泛型与自定义序列化、支付标签合并和嵌套 DSL 对照。OA-03、11、19 已验证挂载冲突双位置、认证组合与独立编码。OA-06、22 已补请求拒绝、原始 201、流式异常和取消，默认 401、自定义 403 和原始 422 已实调。B1 取消与泄漏测试、B7 配置缓存和重启对照见 [Native 验收](./native-acceptance.md)。
 
 2026-12-15 勾选表示上述源码功能已落地。N12-03 发布仍需 [DOC 验收表](./doc.md) 中的跨模块增量、动态 DSL、完整兼容性分类和停机资源检查。生产在线文档未开放。
 
@@ -1423,3 +1423,10 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 - [Hono RPC](https://hono.dev/docs/guides/rpc)、[Elysia 1.4](https://elysiajs.com/blog/elysia-14)、[Huma OpenAPI](https://huma.rocks/features/openapi-generation/)：类型、schema 与客户端联动。
 - [Hummingbird Core](https://docs.hummingbird.codes/2.0/documentation/hummingbirdcore/)、[Encore](https://encore.dev/docs/understanding-encore)：生命周期与架构开发工具参考。
 - [PostgreSQL 锁语义](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS) 与 [事务级 try advisory 函数](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS)：2026-11-26 核对；事务级锁随事务结束释放，shared/exclusive 与非阻塞获取支持 §8.17 候选 gate。锁有共享内存成本，所有访问方必须合作；不据此承诺 Neton 性能收益或自动阻止对象存储 I/O。
+
+## RT · 1.2.0 可选 retcd 接入
+
+- [x] RT-01～02 独立服务与客户端协议。msgtrans 取代客户端 gRPC，原 OpenRaft 节点链路与存储格式保留。首版限本机回环。
+- [x] RT-03 真实 KV、事务冲突、历史 Watch、压缩重同步、续租、到期摘除、鉴权与重启持久性。
+- [x] RT-04 Neton 通过可选模块接入。服务发现复用 ServiceAddressSource，配置变更驱动 ConfigRef 校验、拒绝坏版本和恢复。macOS ARM64 全量回归与独立实连通过。
+- [x] RT-05 Rust 工作区 79 个测试程序复核完成，585 通过、0 失败、2 项默认忽略。Neton 1,144 项通过，另有连续三轮独立进程实连和重启验证。见 [retcd 接入规范](./discovery-config.md)。Linux 两目标已编译，Windows 暂缺 msgtrans 产物，远程生产部署另行验收。

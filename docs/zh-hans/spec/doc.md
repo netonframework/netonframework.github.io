@@ -111,6 +111,9 @@ KSP 遇到有默认值且无校验规则的序列化 `@Transient` 属性时跳�
 
 - 可证明的参数拒绝自动生成 HTTP 400，`@ApiResponse` 可改说明。带 JSON 请求体时，媒体类型拒绝对应 10102，解码失败对应 10105。必填参数或可映射的校验规则可返回 10100。错误码按有效分支生成 const 或 enum。错误响应使用 application/json。HEAD 不生成错误内容体。
 - 安全替代项按 OR 求值，每一项内的凭据按 AND 求值。匿名分支使用空对象。绑定取决于实际认证器，不能通过名字推导凭据关系。Kotlin 字符串长度、整串正则与邮箱校验不能直接映射为 JSON Schema 的长度、pattern 或 format，缺少精确映射时拒绝导出。
+- 导出时，凭据组合与失败响应分别验证。内部装配层使用 `OpenApiProfile.authenticationFailures`，键为挂载后的 RouteEndpoint。仅在启用安全、实际需要认证且已有 securityBindings 的端点声明。未提供映射时不凭 scheme 猜测 401，Controller 无须新增注解。
+- 默认拒绝使用 `AuthenticationFailure.Default`，对照 401、application/json、code 10000 和 data 为 null 的信封。认证器定制 `unauthenticatedResponse` 时可用 `AuthenticationFailure.Raw(status, mediaType, schema)` 描述一个已验证的 4xx。媒体类型只填 type/subtype，schema 描述原始正文。HEAD 不生成 content。缺失端点、匿名路由、重复状态、空 schema 或无效媒体类型拒绝导出。静态声明不执行认证器，验收必须对照真实网络响应。
+- 例如相同返回类型的两个端点，一个使用默认 401，另一个返回 403 text/plain。后者只声明原始字符串。按请求动态变化的多个挑战、任意异常改写与响应头不自动推断，须显式验证或排除。
 - 返回值与已提交的原始响应分别描述。静态声明须匹配状态码和媒体类型。独立编码器、流式处理器等缺少有效元数据时必须显式排除或提供可验证的契约。已提交后抛错不能追加第二份错误响应。
 
 同一方法的 @ApiResponse 状态不得重复。重复声明编译报 NETON_DOC_DUPLICATE_RESPONSE 并列出两处位置。空白说明、非 200/400 状态、400 自定义 body 在编译期拒绝。最终装配再核对 400 是否由绑定或校验产生，并排除 HEAD。旧二进制与手工贡献的元数据仍须经过导出检查。

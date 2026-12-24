@@ -133,6 +133,51 @@ python3 -B -m unittest discover -s tools/ci
 | B5-11 | 引导凭据与普通配置分离。引用由本地许可的解析器处理，限制作用域。验证轮换、撤销、无法解析、缓存和日志脱敏。未验证热轮换的资源按重启处理。 |
 | B5-12 | 在应用双节点运行支付与长连接样本，同时变更配置和滚动摘除。验证新流量转移、旧会话排空、断网恢复和支付不重复，记录重连峰值与时限。 |
 | B5-13 | 区域、灰度和权重按可选能力接入。固定实例归组，定义冲突拒绝、零权重和回滚规则。验证非目标组不变及跨组无污染。 |
-| B5-14 | 控制台归属 Neton Application。先只读展示 B5-06 诊断。写入另设授权、审批、审计与并发版本检查，回滚创建新发布。验证越权拒绝与审计可追溯，不自建配置中心服务端。 |
+| B5-14 | 控制台归属 Neton Application。先只读展示 B5-06 诊断。写入另设授权、审批、审计与并发版本检查，回滚创建新发布。验证越权拒绝与审计可追溯，Neton 内核与应用不内嵌配置中心。retcd 独立部署和维护。 |
 
 以上均为候选方向。不得根据协议名称推断生产兼容。保持 Kotlin/Native 为唯一服务端运行时，未选用适配器不得引入对应的后台任务或外部运行时依赖。
+
+## RT · 1.2.0 可选 retcd 接入
+
+retcd 是独立进程。Neton 的服务端运行时仍为 Kotlin/Native，使用可选的 `neton-retcd` 接入。core、Consul 和默认应用不依赖 msgtrans。模块使用 msgtrans-kotlin 0.5.1，和 Rust msgtrans 2.0.0 通过 TCP Request/Response 互通。v1 仅支持同机回环明文，适用于受信任的开发环境。不能将监听端口公开，也不承诺兼容 etcdctl。
+
+### 注册与发现
+
+```kotlin
+withRetcd("staging") { client ->
+    client.withRegistration("orders", "worker-1", "127.0.0.1", ttlSeconds = 15) {
+        val source: ServiceAddressSource = client.addresses("orders")
+        val instances = source.resolve()
+        // 将 source 交给使用固定端口的调用端，保持业务协程存活
+    }
+}
+```
+
+一个作用域持有一个 I/O 线程和按需创建的会话，按进程角色复用。实例键存放 IP，端口由服务调用方约定。每约 TTL/3 续约，续租失败取消受管任务，正常退出或取消尝试撤销，失联依靠服务端租约到期摘除。每次 resolve 都读取权威集合，失败向上抛出，不能转换为空路由。命名空间仅隔离键名，权限隔离使用 RBAC。
+
+### 配置发布与订阅
+
+```kotlin
+withRetcd("staging") { publisher ->
+    val created = publisher.publish("orders", null, "r1", mapOf("orders.conf" to "limit = 5"))
+    // created 为 false 时重新读取 current，不能覆盖并发发布
+}
+```
+
+发布在一个事务里比较当前版本、检查新 ID 未占用并写入内容与指针。首次发布 expected 为 null，后续指定当前版本。版本内容为完整文件组，回滚创建新 ID。写超时结果未知，禁止自动重放。读端复用 ExternalConfigSource 和 ConfigRef。将下面的绑定放入现有 Neton 启动配置中，reader 和 watcher 由两个覆盖应用生命周期的 withRetcd 作用域提供。
+
+```kotlin
+externalConfig(
+    ConfigSourcePolicy(reader.config("orders"), changes = watcher.changes("orders")),
+    hotFiles = setOf("orders.conf"), pollMillis = 60_000, retryMillis = 500,
+) { candidate ->
+    val limit = candidate.module("orders")["limit"] as Number
+    require(limit.toInt() > 0)
+}
+```
+
+Watch 从快照 R 后的 R+1 读取变更。等待超时保留游标，收到变更或压缩通知重取快照。通知只触发重新校验，不能作为可靠事件消费。轮询负责兜底。错误版本保留最后有效值。动态配置校验与启动静态项沿用 B5，禁止在配置文档里存放令牌。
+
+### 验收证据与边界
+
+Neton 仓库的 `tools/ci/retcd-interop.py` 要求独立的 retcd 二进制和 Native 测试程序，使用临时目录、三个回环端口、真实 readyz 和 SIGTERM。必须收到 RETCD_LIVE_OK、RETCD_RESTART_OK 两个执行标记，监控开启时不得出现未干净关闭告警。普通模块测试不代替实连。macOS ARM64 已实跑，Linux x64/ARM64 仅编译与 ABI，Windows 等待 msgtrans 的对应产物。多节点网络故障、远程加密客户端与生产容量没有纳入本次承诺。
