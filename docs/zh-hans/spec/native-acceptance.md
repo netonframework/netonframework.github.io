@@ -38,7 +38,7 @@ python3 tools/ci/http_tck.py --target macosArm64
 ```
 
 - **B1-01** 以 dc3ba3f0 的七个源码样本为本轮基准。consumer-baseline.json 固定其 LF 内容摘要。每例强制执行消费模块编译，负例要求失败任务、文件和错误内容一致。缺失、跳过和无关错误不能通过。build/source-compat/目标/evidence.json 含候选提交、工作树状态、Kotlin 版本、输入及日志摘要。基准文件须独立评审，不允许由候选自动更新。
-- **B1-05** http_tck.py 运行默认 HTTP 实现和故意缓冲的假实现。正例在第二块生成前观察到第一块，负例必须命中首块延迟的断言。报告与 XML 在同目录，缺失、跳过、目标或样本名错误均阻断。当前只覆盖两种实现的流式契约。取消与泄漏注入仍待补。
+- **B1-05** http_tck.py 运行默认 HTTP 实现和故意缓冲的假实现。正例在第二块生成前观察到第一块，负例必须命中首块延迟的断言。报告与 XML 在同目录，缺失、跳过、目标或样本名错误均阻断。另核对启动取消后的端口重绑、停止取消、HTTP/1 与 HTTP/2 断连、缓冲预算归还。同一服务连续断连 12 次，每次等待处理器 finally、在途请求与预留字节归零。故意遗漏取消、泄漏一个请求、泄漏 512 字节必须分别触发对应断言。每个指定用例须恰好出现一次。
 - **B7** 使用 neton-application 的 tests/typed/README.md 所列 PAYMENT_COST 命令。根构建监听任务完成事件，仅采集消费模块三个真实执行的任务。按目标写入 phases.json，记录 Kotlin、KSP、Gradle、锁和制品摘要、单次任务耗时及三轮启动到支付首个正确响应的样本。API 预编译时间不计入消费模块。Release 链接含 Native 后端工作，不能等同系统链接器耗时。
 
 当前消费者编译针对源码工程。相邻正式版制品混跑、旧数据双向读写、Linux 无 JVM 镜像及五轮开发态矩阵仍须独立验收。
@@ -66,7 +66,17 @@ python3 tools/ci/http_tck.py --target macosArm64
 4. 源码不变，执行相同 Gradle 命令。以上任务和链接全部复用，SHA-256 保持不变。
 5. 清理重建，验证修改后的同一响应，防止误用旧生成物。
 
-每次编辑必须改变制品摘要。任务缺失、重复、状态错误、旧值、回收失败均判失败。保存 feedback.json 和分轮日志。[分段结果与限制](./release-evidence/2026-12-18-rc-transport.md#b7-debug)。后续分别验证跳过无变更检查的直接重启、Native 后端与链接成本、隔离 Linux 无 JDK 交付。
+可选加 `--configuration-cache`。首次填充后要求余下 24 次链接任务调用均复用配置。保留 `--no-build-cache` 和原有任务状态、响应、进程退出检查。只对已验证的宿主工具链启用。跨编译时依赖工具下载的任务仍保留延迟查找。
+
+每次编辑必须改变制品摘要。任务缺失、重复、状态错误、旧值、回收失败均判失败。保存 feedback.json 和分轮日志。[分段结果与限制](./release-evidence/2026-12-18-rc-transport.md#b7-debug)。后续分别验证 Native 后端与链接成本、隔离 Linux 无 JDK 交付。
+
+在相同命令上增加环境变量 `PAYMENT_RESTART=1`，由测试控制配置缓存开关。对同一份临时源码，先预热两条构建路径并实际请求一次，再轮换运行 checked、cached、direct 各五次。前两条校验五个任务均未执行，cached 还要命中配置缓存。direct 只在本轮私有目录内复启刚验证的二进制。三条路径计入 SHA-256 校验和首次正确响应，另存 restart.json。源码修改必须重新构建。
+
+### 2026-12-24 本地复验
+
+- 框架 c8e4457a 工作树，macOS ARM64。B1-01 基线 dc3ba3f0 的七个消费者，两例通过、五例精确匹配拒绝原因。18 个库的 ABI 清单检查通过，core、routing、http 的 checkKotlinAbi 通过。routing 新增两项静态 GET 重载，旧签名保留。未覆盖相邻正式版本二进制升级。
+- B1-05 四个测试类 21 项通过，其中指定的 10 项必须各出现一次。取消与泄漏负例使用受控状态，实际释放用默认引擎断连验证。Backend CI 的 macOS ABI 作业已加入该步骤，报告路径为 build/source-compat/macosArm64/http.json。未推送前无本次远端结果。
+- 框架 15 个 Native 模块与 KSP 共 1137 项，零失败、零跳过，PostgreSQL、Redis 必跑标记验证通过。B7 [五轮对照](./release-evidence/2026-12-18-rc-transport.md#b7-debug)区分增量构建和同一二进制直接重启。
 
 ### 2026-12-22 已推送基线复核
 

@@ -101,6 +101,10 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 
 分组内的静态 `group("shop") { getJson("/orders", codec) { orders() } }` 复用同一个路由工厂。组前缀为 /shop，若挂载 /v1 则导出 /v1/shop/orders，与声明相同路径、组及响应的 Controller 等价。路由组本身不生成业务标签。分组内暂不提供路径参数重载。
 
+静态 GET 可传 `tags = listOf("Payment", "Receipt")`，与 Controller 的类标签、方法标签使用相同顺序。标签去首尾空白、忽略空值并保留首次出现的位置。注册后修改调用方列表不会改变文档。嵌套组逐层拼接前缀，只用最外层组选择挂载和鉴权。标签描述冲突列出最终路径。空类标签的描述不能附到方法标签上。
+
+KSP 遇到有默认值且无校验规则的序列化 `@Transient` 属性时跳过其内部类型，生成文档和实际 JSON 都必须省略该属性。可见属性继续检查真实 codec。旧清单仅在含有效文件名和正行号时视为有坐标，方法签名的括号不算坐标。显式 ID 跨模块在装配时检查，隐式 ID 在挂载后检查，冲突须同时给出两个端点。
+
 同一方法的 @ApiResponse 状态不得重复。重复声明编译报 NETON_DOC_DUPLICATE_RESPONSE 并列出两处位置。空白说明、非 200/400 状态、400 自定义 body 在编译期拒绝。最终装配再核对 400 是否由绑定或校验产生，并排除 HEAD。旧二进制与手工贡献的元数据仍须经过导出检查。
 
 单个必填 String 路径段可以用 `getJson("/billing/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`。注册时要求占位符完整占一个路径段、名称与参数一致且仅出现一次。运行时读取路由已解码的 HandlerArgs，离线按相同的 PATH 名称和响应描述导出。多个必填 String 段使用同一重载族，例如 `getJson("/billing/region/{region}/{id}", listOf("region", "id"), ReceiptView.serializer()) { ReceiptView(it.getValue("id")) }`。注册时复制参数列表，拒绝空列表、重复、遗漏、顺序不符和非完整占位符。处理器按名称读值，路径优先于同名查询。数值转换、查询和请求体继续交给 Controller。
