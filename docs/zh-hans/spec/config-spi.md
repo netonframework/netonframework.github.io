@@ -1,5 +1,7 @@
 # Neton Config SPI 设计规范 v1.0
 
+> [B5 服务发现与统一配置管理](./discovery-config.md) 是后续候选设计。组件装配、业务快照和后端适配各自独立。
+
 > 1.2.0 开发版关联边界见[类型化业务协作](./typed-architecture.md)。组件启动配置仍遵循本 SPI。业务策略通过 @Config 声明类型，ConfigRef 读取最近一次通过联合校验的版本。跨类型决策固定一份注册表快照。
 
 > **状态**: Kernel Stable (v2.1)  
