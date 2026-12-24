@@ -18,14 +18,24 @@ Neton `1517658b` 的 ExternalConfig 要求 hotFiles 是托管文件清单的子�
 
 目标是在 Kotlin/Native 服务中独立选择配置、发现和注册。单机可只读本地文件并使用固定地址。集群可只接 Consul KV，继续使用 DNS；也可仅向 Consul 注册，继续读取本地文件。部署可以更换已编译进制品的适配器，业务层仍使用普通 Kotlin 客户端和类型化配置。单机未启用外部能力时，验收要求无外部控制面请求、后台轮询或缓存写入。
 
-## 现有边界和缺口
+## 当前实现与复验方法
+
+框架 `c8e4457a`、应用验收锁 `09c6911`。本轮 macOS ARM64 的 Core 145 项、HTTP 357 项、CI 脚本 134 项通过，均无跳过。另检查 Core、HTTP ABI 和 Linux x64 样本编译。以下命令适用于已配置项目工具链的框架根目录。
+
+```bash
+./gradlew -Pnetonstream.local=false :neton-core:macosArm64Test :neton-http:macosArm64Test \
+  :neton-core:checkKotlinAbi :neton-http:checkKotlinAbi
+python3 -B -m unittest discover -s tools/ci
+```
+
+配置快照和诊断状态通过同一个原子引用发布。缓存写失败保留已验证的内存版本，状态中的 `cacheWriteFailed` 为真，磁盘仍保留上一版。业务的多次独立读取可能跨越更新，仍须固定一次快照。诊断中的 `confirmedMillis` 是最近一次在线确认的时间，降级启动时可为空，不能用进程启动时间代替缓存验证时间。
 
 | 职责 | 已有入口与行为 | B5 要补的证据或能力 |
 | --- | --- | --- |
-| 配置 | neton-core 的 ExternalConfigSource、ExternalConfig、ConfigRegistry、ConfigRef。轮询、重核指针、联合校验、进程内整组切换 | 可选跨重启恢复、变更提示、漂移诊断 |
-| 发现 | neton-http 的 ServiceAddressSource 和 ServiceAddressDirectory。静态、DNS、限时复用和确认空集 | 故障分类、权限变化及连接池行为的统一验收 |
-| 注册 | ConsulServiceRegistration 跟随服务生命周期续约和摘除 | 提炼跨后端行为要求，验证取消和撤销失败 |
-| 参考实现 | ConsulKvConfigSource、ConsulServiceCatalog 与真实双实例测试 | 抽取可复用测试集，逐后端、逐版本出具结果 |
+| 配置 | ConfigSourcePolicy、PosixConfigCache、ConfigStatus。轮询、重核指针、可选 Watch、整组恢复和漂移比较 | 公共字段选择、分组和访问授权由调用方负责 |
+| 发现 | ServiceAddressDirectory 对失联、权威空集和拒权分开处理。DiscoveredHttpClient 每次选取节点前检查目录 | 仅安装 resolverFor 无法限制已有连接复用 |
+| 注册 | ConsulServiceRegistration 跟随服务生命周期续约和摘除。拒绝注册后停止任务，借用的客户端仍归调用方所有 | 撤销未确认时仍需等待远端租约到期 |
+| 参考实现 | discovery_tck.py 汇总真实 Consul 检查，记录按角色的请求序列、配置请求数和提交顺序 | 每个后端独立出证。此报告的 revision 对应框架，应用证据须另附对应锁和运行链接 |
 
 ## B5-01 · 三种独立职责
 
@@ -55,7 +65,7 @@ Neton `1517658b` 的 ExternalConfig 要求 hotFiles 是托管文件清单的子�
 
 ## B5-03 · 冷启动和恢复策略
 
-以下名称表示设计选项，尚无对应新 API。未启用外部源时沿用本地启动。已启用时保留严格默认。
+以下名称是策略说明。直接传入来源即 REQUIRED，ConfigSourcePolicy 指定 cache 为 CACHED，指定 defaults 为 OPTIONAL。未启用外部源时沿用本地启动。
 
 | 策略 | 权威源超时或暂时不可达 | 恢复限制 |
 | --- | --- | --- |
@@ -86,7 +96,7 @@ Neton `1517658b` 的 ExternalConfig 要求 hotFiles 是托管文件清单的子�
 | 暂时不可达 | 只在 freshness 与 maxStale 声明的总窗口内复用，标记 stale，超期拒绝 | 禁止仅因控制面瞬断批量断开 |
 | ACL 过滤、拒权或信任失败 | 不解释为空集。目标策略要求受影响的新调用停止并告警 | 依权限撤销策略单独处置 |
 
-现有目录主要控制新拨号。若不能区分通用失败和拒权，须先补故障分类及调用前检查，再宣称可阻断连接池复用。保持原 URL、Host 与 TLS 对端名。普通 Kotlin 出站客户端共享截止时间、取消、准入和重试预算。非幂等提交结果未知时先按操作身份查询，禁止盲重试。
+通过 DiscoveredHttpClient 使用目录时，收到 ServiceDiscoveryDenied 后即使后续失联也不回退旧地址。权限恢复需要重新取得权威结果。目录在刷新前只能依据已有记录判断，撤权传播受 freshness 限制。保持原 URL、Host 与 TLS 对端名。普通 Kotlin 出站客户端共享截止时间、取消、准入和重试预算。非幂等提交结果未知时先按操作身份查询，禁止盲重试。
 
 **验收**　两实例下分别制造空集、网络分区、TTL 到期、权限收回与恢复。断言拨号目标、复用连接、在途请求和新请求各自行为。滚动摘除一台时另一台继续提供服务，退出节点停止续约且不再接受新流量。
 

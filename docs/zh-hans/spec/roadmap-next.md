@@ -84,16 +84,18 @@ B1 先定义最小测试入口，B2 与 B3 共享一次故障演练，B4 为 B6 
 
 **P0 · 先限定职责，再用 Consul 验证**
 
-2026-12-24 · [首版实现与验收边界](./discovery-config.md) 见 Neton 1517658b、bf211992。B5-01～07 已覆盖独立注册与发现、来源与冷热边界、可选恢复、通知和周期校准、拒权摘除、漂移比较与 Consul 套件。保留下列验收项，逐项补齐组合请求计数、失败回收、真实环境双实例及故障证据后勾选。B5-08～14 仅设计。
+2026-12-24 · [实现与验收边界](./discovery-config.md) 见 Neton 1517658b、bf211992、c8e4457a。P0 采用真实 Consul 与 Native 故障测试分层验证。B5-08～14 仅设计。
 
 - [x] bf211992 的 [Linux x64 真实 Consul TCK](https://github.com/netonframework/neton/actions/runs/51547598053) 通过，产物 discovery-tck-bf211992e35e046bec5932926f0b7da35df5d2b8。已验证注册续约、滚动撤销、CFG-01～05、Watch 在周期校准前生效、503 缓存恢复与 403 拒绝启动。[Service runtime](https://github.com/netonframework/neton/actions/runs/51547598058) 通过。以下复合验收项仍按各自范围追踪。
-- [ ] B5-01 固化配置读取、地址发现与注册生命周期边界。五种独立组合和失败回收通过。
-- [ ] B5-02 固化文件来源、覆盖次序与冷热边界。双实例整组切换、非法版拒绝和混合待重启通过。
-- [ ] B5-03 在 B5-02 后验证严格启动、受限缓存恢复和显式缺省。断网、过期、损坏和撤权均有负例。
-- [ ] B5-04 在 B5-02 后加入可选变更通知和周期校准。验证漏报、重连、迟到工作与停机取消。
-- [ ] B5-05 与配置路径并行验证发现与摘除。分开验证空集、失联、拒权、连接复用及重试预算。
-- [ ] B5-06 随 B5-02～05 补诊断。能定位不同生效版本和本地覆盖差异，验证脱敏及恢复收敛。
-- [ ] B5-07 从 B5-01 起复用 Consul 双实例用例，待前六项逐项取证后交付统一 TCK、故障样本和复验记录。
+- [x] B5-01 关闭、配置读取、发现、注册、注册与发现共用客户端分别检查请求。ConsulServiceCatalogTest 验证拒绝注册后停止任务，借用客户端仍可查询。
+- [x] B5-02 CFG-01～05 检查来源、删除键、冷热边界、双实例旧请求、逐版拒绝与滚动重启。
+- [x] B5-03 ConfigRecoveryTest、PosixConfigCacheTest 与真实代理检查严格启动、显式缺省、写入中断、过期、时钟回拨、篡改、跨环境、503 恢复和 403 拒绝。
+- [x] B5-04 真实阻塞查询先于周期轮询生效。虚拟时间检查漏报、重连、停止阻塞中的订阅和读取，CFG-04 检查迟到工作。
+- [x] B5-05 NetonStreamHttpClientTest 复用 TLS 客户端检验宽限期、过期、拒权、空集及恢复。双节点测试检查在途请求，ServiceCallsTest 检查共享重试预算。
+- [x] B5-06 ConfigStatus 按组、版本和显式公开字段判别漂移。真实双实例核对待重启、坏版、不同覆盖、恢复及日志脱敏。未比较的字段保持未知。
+- [x] B5-07 [c8e4457a 真实 Consul 验收](https://github.com/netonframework/neton/actions/runs/51549724294) 通过，下载产物 `discovery-tck-c8e4457a35dbee4fe67f4f1bc8ae4860e1a857ae` 可查角色请求、提交序列和诊断检查。test_discovery_tck.py 含混版、旧地址及泄露负例。
+
+本机 macOS ARM64 框架与 KSP 共 16 个模块 1,131 项、CI Python 134 项通过，数据库和 Redis 强制执行检查通过。应用 `09c6911` 仅刷新验收锁，干净目录 PostgreSQL 19 合同 35 项通过，临时库残留为零。远端状态分别见[框架 Backend](https://github.com/netonframework/neton/actions/runs/51549724299)和[应用 Backend](https://github.com/neton-application/neton-application/actions/runs/51549742288)。本地结果不代替 GitHub macOS 和 PostgreSQL 16 证据。该套件仅覆盖当前 Consul 参考实现，跨后端认证与应用滚动演练另行验收。
 
 **P1 · 扩展兼容矩阵与应用联调**
 
