@@ -99,11 +99,15 @@ KDoc 默认仅供开发使用。显式启用构建选项 `neton.doc.includeKDoc=
 
 `neton-routing` 提供静态无输入的 `getJson(path, serializer, handler)`。运行时用传入的 serializer 编码 JSON 并输出默认字段，离线读取同一 serializer 的 descriptor。应使用与实际 JSON 形状一致的生成式 serializer。字段别名、响应信封和挂载规则复用 Controller 的导出路径。普通动态路由缺少 wire 信息时拒绝导出，未注册到离线入口的动态来源仍需应用显式声明。
 
+分组内的静态 `group("shop") { getJson("/orders", codec) { orders() } }` 复用同一个路由工厂。组前缀为 /shop，若挂载 /v1 则导出 /v1/shop/orders，与声明相同路径、组及响应的 Controller 等价。路由组本身不生成业务标签。分组内暂不提供路径参数重载。
+
+同一方法的 @ApiResponse 状态不得重复。重复声明编译报 NETON_DOC_DUPLICATE_RESPONSE 并列出两处位置。空白说明、非 200/400 状态、400 自定义 body 在编译期拒绝。最终装配再核对 400 是否由绑定或校验产生，并排除 HEAD。旧二进制与手工贡献的元数据仍须经过导出检查。
+
 单个必填 String 路径段可以用 `getJson("/billing/{id}", "id", ReceiptView.serializer()) { ReceiptView(it) }`。注册时要求占位符完整占一个路径段、名称与参数一致且仅出现一次。运行时读取路由已解码的 HandlerArgs，离线按相同的 PATH 名称和响应描述导出。多个必填 String 段使用同一重载族，例如 `getJson("/billing/region/{region}/{id}", listOf("region", "id"), ReceiptView.serializer()) { ReceiptView(it.getValue("id")) }`。注册时复制参数列表，拒绝空列表、重复、遗漏、顺序不符和非完整占位符。处理器按名称读值，路径优先于同名查询。数值转换、查询和请求体继续交给 Controller。
 
 启用契约生成后，KSP 对实际绑定名检查空白、重复、路径占位符缺失和被路径遮蔽的查询参数，Header 名忽略大小写。报错 `NETON_DOC_BINDING` 定位到参数。模块路由清单携带显式 operationId，应用只检查选中的模块。冲突时 `NETON_DOC_DUPLICATE_ID` 列出两个模块及方法来源。旧清单缺少 ID 时按空值读取。隐式 ID 取决于最终挂载路径，离线导出再检查全部 ID，冲突提示含两个端点及可用的处理方法。
 
-源码可见的生成式泛型 DTO 按具体类型实参解析属性与说明。例如 `ReceiptPage<ReceiptView?>` 的 `List<T>` 与 `List<List<T>>` 均保留元素可空性。连续列表按每层消耗深度预算，重复 DTO 声明仍按递归拒绝。序列化器的实际 descriptor 决定字段类型。仅对 Long 属性显式允许 kotlinx.serialization.builtins.LongAsStringSerializer，配合 @SerialName("next_id") 输出十进制字符串。普通 Long 查询仍按整数解析，JavaScript 客户端应遵守安全整数范围。星投影、未知 codec 与无法验证的递归结构不推断。
+源码可见的生成式泛型 DTO 按具体类型实参解析属性与说明。例如 `ReceiptPage<ReceiptView?>` 的 `List<T>`、`List<List<T>>` 和 `Map<String, T>` 均保留元素或值的可空性。Map 导出为 object，additionalProperties 使用实际值描述，键只接受非空 String 类型，数值键与可空键拒绝推断。连续列表按每层消耗深度预算，重复 DTO 声明仍按递归拒绝。序列化器的实际 descriptor 决定字段类型。仅对 Long 属性显式允许 kotlinx.serialization.builtins.LongAsStringSerializer，配合 @SerialName("next_id") 输出十进制字符串。普通 Long 查询仍按整数解析，JavaScript 客户端应遵守安全整数范围。星投影、未知 codec 与无法验证的递归结构不推断。
 
 ### 映射规则
 

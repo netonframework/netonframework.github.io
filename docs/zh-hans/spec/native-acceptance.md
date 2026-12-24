@@ -55,3 +55,20 @@ python3 tools/ci/http_tck.py --target macosArm64
 ### 已推送基线的独立复核
 
 [应用 7386277](https://github.com/neton-application/neton-application/actions/runs/51014336435) 第三轮 Backend CI 成功，包含 Linux Release、模块测试、Outbox PostgreSQL 与安全 E2E。[框架 dc3ba3f0](https://github.com/netonframework/neton/actions/runs/51012646839) 的 macOS ARM64 托管作业遇到执行机未接单。另用该 SHA 的独立本地检出复跑 ABI 全清单、MySQL、SQLite、七个源码样本以及正式依赖的 Doc、HTTP 和 WebSocket，均通过。Reference Release 使用另一份全新检出，两次构建、两轮健康运行各至少 60 秒，退出码 0、端口关闭、数据库连接清零。该记录只补充同提交本地证据。
+
+### B7 支付 Debug 增量与重启
+
+应用根目录执行 `PAYMENT_DEBUG=1 bash tests/typed/check.sh "$N" --include-build "$N" -Pnetonstream.local=false --max-workers=3`，N 为 Neton 绝对路径。仅在临时副本修改真实支付样本。每轮检查以下五种状态，连续五轮。每次用新进程查询 PostgreSQL，逐字段核对响应，退出后验证端口关闭、连接归零。
+
+1. 清理消费端与 API 输出，构建并校验原始状态。
+2. 只改状态表达式。API 的 KSP 与编译必须复用，消费端再生成、编译、链接，响应包含本轮后缀。
+3. 修改公共 DTO 的 SerialName。两端都必须生成和编译，响应只含新键名，保留上一步状态。
+4. 源码不变，执行相同 Gradle 命令。以上任务和链接全部复用，SHA-256 保持不变。
+5. 清理重建，验证修改后的同一响应，防止误用旧生成物。
+
+每次编辑必须改变制品摘要。任务缺失、重复、状态错误、旧值、回收失败均判失败。保存 feedback.json 和分轮日志。[分段结果与限制](./release-evidence/2026-12-18-rc-transport.md#b7-debug)。后续分别验证跳过无变更检查的直接重启、Native 后端与链接成本、隔离 Linux 无 JDK 交付。
+
+### 2026-12-22 已推送基线复核
+
+- [框架 ea848885 第三次运行](https://github.com/netonframework/neton/actions/runs/51032335910/attempts/3) 未通过。[Linux x64 KSP](https://github.com/netonframework/neton/actions/runs/51032335910/job/157590589145) 的 clean 阶段遇到 Maven Central 限流。macOS ARM64 Reference Release 和 Signed local candidate artifacts 没有获得托管执行机，发布汇总检查失败。独立检出该提交在本地复跑 ABI、MySQL、SQLite、源码兼容性、正式依赖基线及 Doc、HTTP、WebSocket。另一次全新检出连续构建两次 Reference Release，两轮运行各健康至少 60 秒，退出码 0，端口关闭、数据库连接归零。签名作业仍缺远端证据。
+- [应用 fb5015d 第三次运行](https://github.com/neton-application/neton-application/actions/runs/51032348676/attempts/3) 的 outbox-postgres-contract 未获托管执行机。按锁在隔离副本本地执行 `:module-infra:postgresContractTest`，35 项完成，无失败或跳过，临时数据库残留 0。使用本机 PostgreSQL 17，CI 目标为 16。保留远端待验。

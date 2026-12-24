@@ -1,6 +1,12 @@
 # B5 · 服务发现与统一配置管理
 
-**状态**　1.3 候选设计，尚未实施新增能力。以 Neton `ea848885`、应用 `fb5015d` 和文档 `49bf980` 为核查基线。任务与状态见 [长期 TODO](./roadmap-next.md#b5-plan)。本文继承 [1.2.0 §11.5～11.7](./roadmap-1.2.0.md)、[配置 SPI](./config-spi.md) 和 [类型化业务协作](./typed-architecture.md)。后续新增策略需独立评审，不改变 1.2.0 默认值。
+**状态**　1.3 候选设计，B5-01、02 已开始实施。任务与状态见 [长期 TODO](./roadmap-next.md#b5-plan)。本文继承 [1.2.0 §11.5～11.7](./roadmap-1.2.0.md)、[配置 SPI](./config-spi.md) 和 [类型化业务协作](./typed-architecture.md)。后续新增策略需独立评审。
+
+### 2026-12-24 首轮实现
+
+Neton `1517658b` 的 ExternalConfig 要求 hotFiles 是托管文件清单的子集。原先未匹配的热更文件名现在会使首次加载失败，升级前应核对拼写和环境文件。ExternalConfigBoundaryTest 验证错误清单拒绝启动、CLI 覆盖环境文件、冷热混合不切换及旧快照保持不变。macOS ARM64 Core 140 项、HTTP 353 项通过。
+
+注册样本拆分为只写、只读和读写组合，沿用原有生命周期。用本机 HTTP 模拟端点验证三种请求序列和正常退出。[真实 Consul 检查](https://github.com/netonframework/neton/actions/runs/51545313825) 另行取证。应用 `cf2d370` 仅更新验收框架锁，生产依赖仍为 1.2.0-beta.1。
 
 目标是在 Kotlin/Native 服务中独立选择配置、发现和注册。单机可只读本地文件并使用固定地址。集群可只接 Consul KV，继续使用 DNS；也可仅向 Consul 注册，继续读取本地文件。部署可以更换已编译进制品的适配器，业务层仍使用普通 Kotlin 客户端和类型化配置。单机未启用外部能力时，验收要求无外部控制面请求、后台轮询或缓存写入。
 
