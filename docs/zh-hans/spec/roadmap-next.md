@@ -140,5 +140,7 @@ B1 先定义最小测试入口，B2 与 B3 共享一次故障演练，B4 为 B6 
 - [x] RT-05 Rust 工作区 79 个测试程序复核完成，585 通过、0 失败、2 项默认忽略。Neton 1,144 项通过，另有连续三轮独立进程实连和重启验证。见 [retcd 接入规范](./discovery-config.md)。Linux 两目标已编译，Windows 暂缺 msgtrans 产物，远程生产部署另行验收。
 
 - [x] RT-06 删除旧 gRPC 客户端入口与旧发行工具，增加 withRetcdTls。macOS ARM64 实测错误 CA 拒绝、令牌鉴权与 CAS 更新。
-- [ ] RT-07 Linux x64 原生执行与非回环 TLS，跟踪 [Native 实连](https://github.com/netonframework/neton/actions/runs/51642782666) 和 [Rust 回归](https://github.com/zoujiaqing/retcd/actions/runs/51642743124)。
+- [x] RT-07 Linux x64 原生执行、非回环 TLS 和禁止远程关闭鉴权。[Neton 194c126d](https://github.com/netonframework/neton/actions/runs/51643671489) 与 [retcd 68ba724](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 均通过。
 - [x] RT-08 macOS ARM64 同机三节点强杀主节点、重选、写入、旧节点重启追平。跨机分区和 SDK 自动切主另验。
+
+移除旧发行工具后，macOS ARM64 Rust 工作区 75 个测试程序共 570 项通过、0 失败、2 项默认忽略，文档测试通过。Neton 16 个 Native 模块和 KSP 共 1,144 项通过。

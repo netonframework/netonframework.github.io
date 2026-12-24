@@ -203,4 +203,6 @@ withRetcdTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
 | RETCD_TLS_OK | 错误信任根被拒绝，正确证书下获取令牌并完成 v3 到 v4 更新 |
 | RETCD_CLUSTER_OK | 三进程选主，强杀主节点，多数派重选并 CAS，原主重启后三节点分别本地读取新值 |
 
-macOS ARM64 已实跑回环 TLS 和同机三节点。Linux x64 工作流在临时运行器上指定非回环 IPv4，固定服务端提交，单独验收执行结果。集群脚本显式选择新主，尚未验证客户端自动切主、跨主机网络分区、生产容量或多机 TLS。Linux ARM64 只有编译及 ABI 证据，Windows 等待 msgtrans 产物。
+macOS ARM64 已实跑回环 TLS 和同机三节点。[Linux x64 实连](https://github.com/netonframework/neton/actions/runs/51643671489) 使用非回环 IPv4 和固定服务端 68ba724，四项执行标记均通过。管理员在远程请求关闭鉴权时收到错误码 7。msgtrans 与节点 TLS 共用进程时显式选择 rustls 提供方，避免启用两个后端时节点握手失败。[Rust 回归](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 已通过。集群脚本显式选择新主，尚未验证客户端自动切主、跨主机网络分区、生产容量或多机 TLS。Linux ARM64 只有编译及 ABI 证据，Windows 等待 msgtrans 产物。
+
+候选包清单复用 ABI 目标定义，retcd 只要求根坐标及 macOS ARM64、Linux x64/ARM64 三个目标。完整仓库共 91 个坐标，其他模块继续校验 Windows 产物。
