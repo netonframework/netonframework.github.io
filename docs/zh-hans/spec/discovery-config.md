@@ -1,6 +1,14 @@
 # B5 · 服务发现与统一配置管理
 
-**状态**　1.3 候选设计，B5-01、02 已开始实施。任务与状态见 [长期 TODO](./roadmap-next.md#b5-plan)。本文继承 [1.2.0 §11.5～11.7](./roadmap-1.2.0.md)、[配置 SPI](./config-spi.md) 和 [类型化业务协作](./typed-architecture.md)。后续新增策略需独立评审。
+**状态**　1.3 候选设计，B5-01～07 已有首版实现。任务与状态见 [长期 TODO](./roadmap-next.md#b5-plan)。本文继承 [1.2.0 §11.5～11.7](./roadmap-1.2.0.md)、[配置 SPI](./config-spi.md) 和 [类型化业务协作](./typed-architecture.md)。下文验收要求包含尚未通过实测的目标。
+
+### Neton bf211992 · 接入与验收边界
+
+保持原有 ExternalConfigSource 即要求在线启动。需要降级时用 ConfigSourcePolicy 包装来源，cache 和 defaults 二选一。仅首次读取发布指针明确不可用时进入恢复，拒权和错误数据不能触发兜底。POSIX 缓存只允许显式指定的非敏感文件，使用独立密钥做 HMAC 完整性校验，不提供加密。按部署环境隔离缓存目录、上下文和密钥，设置有效期。恢复后仍需重新校验整组文件。
+
+changes 只发送刷新信号。Consul 使用阻塞查询，周期校准继续工作。地址发现收到拒权或 ACL 过滤结果时禁止用旧地址发起新请求。ConfigStatus 提供生效版本、观察版本、来源、健康状态和缓存写入失败标志。比较漂移时调用方须确认同一发布组，并比较允许公开的字段，未提供比较结果时不能认定一致。
+
+macOS ARM64 Core 143 项、HTTP 355 项及 CI Python 133 项通过。原生样本通过模拟端点验证通知、断网恢复与拒权启动失败。Linux x64 样本编译及 Core、HTTP ABI 检查通过。真实 Consul 由 discovery_tck.py 汇总注册、CFG-01～05、通知和缓存标记，核对同一提交的 discovery-tck.json 中 passed 及各驱动退出码。此入口尚不能证明其他提供方兼容。
 
 ### 2026-12-24 首轮实现
 
