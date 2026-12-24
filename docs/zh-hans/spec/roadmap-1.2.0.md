@@ -1424,15 +1424,18 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 - [Hummingbird Core](https://docs.hummingbird.codes/2.0/documentation/hummingbirdcore/)、[Encore](https://encore.dev/docs/understanding-encore)：生命周期与架构开发工具参考。
 - [PostgreSQL 锁语义](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS) 与 [事务级 try advisory 函数](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS)：2026-11-26 核对；事务级锁随事务结束释放，shared/exclusive 与非阻塞获取支持 §8.17 候选 gate。锁有共享内存成本，所有访问方必须合作；不据此承诺 Neton 性能收益或自动阻止对象存储 I/O。
 
-## RT · 1.2.0 可选 retcd 接入
+## RT · 1.2.0 可选 Koris 接入
 
 - [x] RT-01～02 独立服务与客户端协议。msgtrans 取代客户端 gRPC，原 OpenRaft 节点链路与存储格式保留。明文限本机回环。
 - [x] RT-03 真实 KV、事务冲突、历史 Watch、压缩重同步、续租、到期摘除、鉴权与重启持久性。
 - [x] RT-04 Neton 通过可选模块接入。服务发现复用 ServiceAddressSource，配置变更驱动 ConfigRef 校验、拒绝坏版本和恢复。macOS ARM64 全量回归与独立实连通过。
-- [x] RT-05 Rust 工作区 79 个测试程序复核完成，585 通过、0 失败、2 项默认忽略。Neton 1,144 项通过，另有连续三轮独立进程实连和重启验证。见 [retcd 接入规范](./discovery-config.md)。Linux 两目标已编译，Windows 暂缺 msgtrans 产物，远程生产部署另行验收。
+- [x] RT-05 Rust 工作区 79 个测试程序复核完成，585 通过、0 失败、2 项默认忽略。Neton 1,144 项通过，另有连续三轮独立进程实连和重启验证。见 [Koris 接入规范](./discovery-config.md)。Linux 两目标已编译，Windows 暂缺 msgtrans 产物，远程生产部署另行验收。
 
-- [x] RT-06 删除旧 gRPC 客户端入口与旧发行工具，增加 withRetcdTls。macOS ARM64 实测错误 CA 拒绝、令牌鉴权与 CAS 更新。
-- [x] RT-07 Linux x64 原生执行、非回环 TLS 和禁止远程关闭鉴权。[Neton 194c126d](https://github.com/netonframework/neton/actions/runs/51643671489) 与 [retcd 68ba724](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 均通过。
+- [x] RT-06 删除旧 gRPC 客户端入口与旧发行工具，增加 withKorisTls。macOS ARM64 实测错误 CA 拒绝、令牌鉴权与 CAS 更新。
+- [x] RT-07 Linux x64 原生执行、非回环 TLS 和禁止远程关闭鉴权。[Neton 194c126d](https://github.com/netonframework/neton/actions/runs/51643671489) 与 [改名前的 68ba724](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 均通过。
 - [x] RT-08 macOS ARM64 同机三节点强杀主节点、重选、写入、旧节点重启追平。跨机分区和 SDK 自动切主另验。
 
 移除旧发行工具后，macOS ARM64 Rust 工作区 75 个测试程序共 570 项通过、0 失败、2 项默认忽略，文档测试通过。Neton 16 个 Native 模块和 KSP 共 1,144 项通过。
+
+- [x] Koris 更名。服务端、Native 模块、ABI 清单和互通脚本统一命名，保留原数据目录兼容。
+- [ ] 完成精简和调试后，再向 `git@github.com:privchat/Koris.git` 提交无父提交的精简快照，保留许可和来源说明。

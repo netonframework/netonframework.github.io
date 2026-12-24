@@ -133,18 +133,18 @@ python3 -B -m unittest discover -s tools/ci
 | B5-11 | 引导凭据与普通配置分离。引用由本地许可的解析器处理，限制作用域。验证轮换、撤销、无法解析、缓存和日志脱敏。未验证热轮换的资源按重启处理。 |
 | B5-12 | 在应用双节点运行支付与长连接样本，同时变更配置和滚动摘除。验证新流量转移、旧会话排空、断网恢复和支付不重复，记录重连峰值与时限。 |
 | B5-13 | 区域、灰度和权重按可选能力接入。固定实例归组，定义冲突拒绝、零权重和回滚规则。验证非目标组不变及跨组无污染。 |
-| B5-14 | 控制台归属 Neton Application。先只读展示 B5-06 诊断。写入另设授权、审批、审计与并发版本检查，回滚创建新发布。验证越权拒绝与审计可追溯，Neton 内核与应用不内嵌配置中心。retcd 独立部署和维护。 |
+| B5-14 | 控制台归属 Neton Application。先只读展示 B5-06 诊断。写入另设授权、审批、审计与并发版本检查，回滚创建新发布。验证越权拒绝与审计可追溯，Neton 内核与应用不内嵌配置中心。Koris 独立部署和维护。 |
 
 以上均为候选方向。不得根据协议名称推断生产兼容。保持 Kotlin/Native 为唯一服务端运行时，未选用适配器不得引入对应的后台任务或外部运行时依赖。
 
-## RT · 1.2.0 可选 retcd 接入
+## RT · 1.2.0 可选 Koris 接入
 
-retcd 是独立进程。Neton 的服务端运行时仍为 Kotlin/Native，使用可选的 `neton-retcd` 接入。core、Consul 和默认应用不依赖 msgtrans。模块使用 msgtrans-kotlin 0.5.1，和 Rust msgtrans 2.0.0 通过 TCP Request/Response 互通。回环明文仅用于可信本机。非回环要求 TLS 和已启用的鉴权。已删除客户端 gRPC 入口和旧 ctl。内部 OpenRaft peer 仍依赖 tonic，客户端不兼容 etcdctl。
+Koris 是独立进程。Neton 的服务端运行时仍为 Kotlin/Native，使用可选的 `neton-koris` 接入。core、Consul 和默认应用不依赖 msgtrans。模块使用 msgtrans-kotlin 0.5.1，和 Rust msgtrans 2.0.0 通过 TCP Request/Response 互通。回环明文仅用于可信本机。非回环要求 TLS 和已启用的鉴权。已删除客户端 gRPC 入口和旧 ctl。内部 OpenRaft peer 仍依赖 tonic，客户端不兼容 etcdctl。
 
 ### 注册与发现
 
 ```kotlin
-withRetcd("staging") { client ->
+withKoris("staging") { client ->
     client.withRegistration("orders", "worker-1", "127.0.0.1", ttlSeconds = 15) {
         val source: ServiceAddressSource = client.addresses("orders")
         val instances = source.resolve()
@@ -158,13 +158,13 @@ withRetcd("staging") { client ->
 ### 配置发布与订阅
 
 ```kotlin
-withRetcd("staging") { publisher ->
+withKoris("staging") { publisher ->
     val created = publisher.publish("orders", null, "r1", mapOf("orders.conf" to "limit = 5"))
     // created 为 false 时重新读取 current，不能覆盖并发发布
 }
 ```
 
-发布在一个事务里比较当前版本、检查新 ID 未占用并写入内容与指针。首次发布 expected 为 null，后续指定当前版本。版本内容为完整文件组，回滚创建新 ID。写超时结果未知，禁止自动重放。读端复用 ExternalConfigSource 和 ConfigRef。将下面的绑定放入现有 Neton 启动配置中，reader 和 watcher 由两个覆盖应用生命周期的 withRetcd 作用域提供。
+发布在一个事务里比较当前版本、检查新 ID 未占用并写入内容与指针。首次发布 expected 为 null，后续指定当前版本。版本内容为完整文件组，回滚创建新 ID。写超时结果未知，禁止自动重放。读端复用 ExternalConfigSource 和 ConfigRef。将下面的绑定放入现有 Neton 启动配置中，reader 和 watcher 由两个覆盖应用生命周期的 withKoris 作用域提供。
 
 ```kotlin
 externalConfig(
@@ -178,12 +178,18 @@ externalConfig(
 
 Watch 从快照 R 后的 R+1 读取变更。等待超时保留游标，收到变更或压缩通知重取快照。通知只触发重新校验，不能作为可靠事件消费。轮询负责兜底。错误版本保留最后有效值。动态配置校验与启动静态项沿用 B5，禁止在配置文档里存放令牌。
 
+### Koris 的交付边界
+
+Koris 独立维护 Rust 服务、存储、节点复制和 msgtrans 客户端协议。Neton 通过 `neton-koris` 同时提供发现与动态配置，沿用现有的 `ServiceAddressSource`、`ExternalConfigSource` 和 `ConfigRef`。业务模块无需引入 Rust 依赖，默认应用不启动控制面。
+
+开发阶段保留原仓库，互通 CI 固定服务端提交。应用改用 `neton.koris`、`withKoris` 和 `withKorisTls`。服务端二进制为 `koris`，新默认目录为 `default.koris`。只存在旧默认目录时自动沿用。已有部署推荐显式指定原数据目录和 existing 模式，数据键、节点身份和 v1 协议保持不变。
+
 ### RT-06 加密接入
 
 先在可信回环环境配置用户、最小权限并启用鉴权，再用原数据目录、`--initial-cluster-state existing`、`--client-addr`、`--cert-file` 和 `--key-file` 启动。非回环禁止关闭鉴权。监控端口仅供本机使用。跨机器部署需单独保护 peer 链路，客户端证书配置不覆盖节点通信。
 
 ```kotlin
-withRetcdTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
+withKorisTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
     val source = client.config("orders")
     val revision = source.currentRelease()
     source.readRelease(revision)
@@ -194,15 +200,15 @@ withRetcdTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
 
 ### RT-07、RT-08 验收证据与边界
 
-在 Neton 仓库运行 `tools/ci/retcd-interop.py <retcd> <test.kexe>`。脚本创建临时目录、证书及凭据，等待 readyz 后运行真实 Native 测试程序。验收要求同时出现以下标记。
+在 Neton 仓库运行 `tools/ci/koris-interop.py <koris> <test.kexe>`。脚本创建临时目录、证书及凭据，等待 readyz 后运行真实 Native 测试程序。验收要求同时出现以下标记。
 
 | 标记 | 断言 |
 | --- | --- |
-| RETCD_LIVE_OK | 配置与服务发现、CAS、Watch 和租约通过，SIGTERM 后存储干净关闭 |
-| RETCD_RESTART_OK | 原目录重启后数据可读，启用鉴权后拒绝未授权读取 |
-| RETCD_TLS_OK | 错误信任根被拒绝，正确证书下获取令牌并完成 v3 到 v4 更新 |
-| RETCD_CLUSTER_OK | 三进程选主，强杀主节点，多数派重选并 CAS，原主重启后三节点分别本地读取新值 |
+| KORIS_LIVE_OK | 配置与服务发现、CAS、Watch 和租约通过，SIGTERM 后存储干净关闭 |
+| KORIS_RESTART_OK | 原目录重启后数据可读，启用鉴权后拒绝未授权读取 |
+| KORIS_TLS_OK | 错误信任根被拒绝，正确证书下获取令牌并完成 v3 到 v4 更新 |
+| KORIS_CLUSTER_OK | 三进程选主，强杀主节点，多数派重选并 CAS，原主重启后三节点分别本地读取新值 |
 
-macOS ARM64 已实跑回环 TLS 和同机三节点。[Linux x64 实连](https://github.com/netonframework/neton/actions/runs/51643671489) 使用非回环 IPv4 和固定服务端 68ba724，四项执行标记均通过。管理员在远程请求关闭鉴权时收到错误码 7。msgtrans 与节点 TLS 共用进程时显式选择 rustls 提供方，避免启用两个后端时节点握手失败。[Rust 回归](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 已通过。集群脚本显式选择新主，尚未验证客户端自动切主、跨主机网络分区、生产容量或多机 TLS。Linux ARM64 只有编译及 ABI 证据，Windows 等待 msgtrans 产物。
+macOS ARM64 已实跑回环 TLS 和同机三节点。[改名前的 Linux x64 实连](https://github.com/netonframework/neton/actions/runs/51643671489) 使用非回环 IPv4 和固定服务端 68ba724，四项执行标记均通过。管理员在远程请求关闭鉴权时收到错误码 7。msgtrans 与节点 TLS 共用进程时显式选择 rustls 提供方，避免启用两个后端时节点握手失败。[Rust 回归](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 已通过。集群脚本显式选择新主，尚未验证客户端自动切主、跨主机网络分区、生产容量或多机 TLS。Linux ARM64 只有编译及 ABI 证据，Windows 等待 msgtrans 产物。
 
-候选包清单复用 ABI 目标定义，retcd 只要求根坐标及 macOS ARM64、Linux x64/ARM64 三个目标。完整仓库共 91 个坐标，其他模块继续校验 Windows 产物。
+候选包清单复用 ABI 目标定义，Koris 只要求根坐标及 macOS ARM64、Linux x64/ARM64 三个目标。完整仓库共 91 个坐标，其他模块继续校验 Windows 产物。
