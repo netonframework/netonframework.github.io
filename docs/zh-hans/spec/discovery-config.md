@@ -262,6 +262,25 @@ KORIS_WORKERS=8 python3 -Bu tools/koris-interop.py /path/to/koris /path/to/test.
 
 每轮 100 次写入对应 100 次推送校验，完成 10 次订阅和取消，并在下一轮用原租约认领，拒绝旧凭据。结束时撤销并检查实例摘除。脚本每 15 秒记录服务端 RSS。持续写入会增加 MVCC 历史，需结合压缩周期和文件描述符走势解释内存变化。该负载包含主动等待，不用于计算最大吞吐。
 
+#### Linux Release 内存验收
+
+[历史与会话对照](https://github.com/privchat/koris-kotlin/actions/runs/51772249368)和[页缓存对照](https://github.com/privchat/koris-kotlin/actions/runs/51772466306)在 Koris ec2fe54 上合计执行 137.6 万次业务写入。Linux x64 服务端为诊断版 Release，客户端为独立 Native Debug 驱动。每组两段等量写入，结束后静置 90 秒。以下为每段 8 万次的末次静置结果。
+
+| 组别 | RSS KiB | glibc 已分配估算 KiB |
+| --- | ---: | ---: |
+| 空闲 | 27,900 | 4,040 |
+| 仅写 | 260,312 | 62,798 |
+| 仅写加压缩 | 46,208 | 10,202 |
+| 会话认领加压缩 | 61,596 | 10,603 |
+| Watch | 220,508 | 68,054 |
+| Watch 加压缩 | 51,288 | 10,293 |
+
+未压缩时仅写即可复现增长。历史索引复制、序列化与页缓存增加分配压力，空闲页也会留驻。Watch 组诊断 trim 后 RSS 减少 53,128 KiB，活跃分配估算只变化 1 KiB。各组静置时 Watch 为 0，FD 为 19。没有发现随订阅次数增长的泄漏证据。另有独立监控线程在 EarlyServer 释放后继续占用监听端口，已在 [3f7a00c](https://github.com/privchat/Koris/commit/3f7a00c12ea1004c863d53018b9af87d6e2ee359) 修复。
+
+应用应依据 revision 峰值速率、断线时间和历史读取要求选择保留窗口。实验的 1,000 revision、15 秒压缩周期仅用于归因。历史不可回放时需重取权威快照并重新订阅。框架不修改控制面的保留策略，不在生产路径强制 trim。
+
+[修复后 Linux Memcheck](https://github.com/privchat/koris-kotlin/actions/runs/51777889152) 检查了仅写 200 次和 Watch 200、600、2,000 次的独立进程。确定、间接、可能丢失的分配均为 0。该结果验证监控线程退出路径。长稳曲线来自修复前的 ec2fe54，生产容量仍需按部署负载验收。
+
 ### 客户端与框架适配边界
 
 删除 `neton-koris`。独立 SDK 管理连接、TLS、KV、CAS、租约与 Watch。应用组合上面的两个接口，继续由 Neton 验证配置并保留最后有效值。SDK 不感知 ConfigRef。默认构建无需 Koris。SDK 的 checkSdkDependencies 检查传递依赖，禁止引入 Neton 框架模块。
