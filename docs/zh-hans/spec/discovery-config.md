@@ -139,14 +139,16 @@ python3 -B -m unittest discover -s tools/ci
 
 ## RT · 1.2.0 可选 Koris 接入
 
-Koris 是独立进程。Neton 的服务端运行时仍为 Kotlin/Native，使用可选的 `neton-koris` 接入。core、Consul 和默认应用不依赖 msgtrans。模块使用 msgtrans-kotlin 0.5.1，和 Rust msgtrans 2.0.0 通过 TCP Request/Response 互通。回环明文仅用于可信本机。非回环要求 TLS 和已启用的鉴权。已删除客户端 gRPC 入口和旧 ctl。内部 OpenRaft peer 仍依赖 tonic，客户端不兼容 etcdctl。
+Koris 是独立进程。Neton 的服务端运行时仍为 Kotlin/Native，应用按需引入独立 SDK `koris-kotlin`。core、Consul 和默认应用不依赖 msgtrans。SDK 使用 msgtrans-kotlin 0.5.1，和 Rust msgtrans 2.0.0 通过 TCP Request/Response 互通。回环明文仅用于可信本机。非回环要求 TLS 和已启用的鉴权。已删除客户端 gRPC 入口和旧 ctl。内部 OpenRaft peer 仍依赖 tonic，客户端不兼容 etcdctl。
 
 ### 注册与发现
 
 ```kotlin
 withKoris("staging") { client ->
     client.withRegistration("orders", "worker-1", "127.0.0.1", ttlSeconds = 15) {
-        val source: ServiceAddressSource = client.addresses("orders")
+        val source = ServiceAddressSource {
+            client.addresses("orders").map { requireNotNull(IpAddress.parse(it)) }
+        }
         val instances = source.resolve()
         // 将 source 交给使用固定端口的调用端，保持业务协程存活
     }
@@ -167,8 +169,13 @@ withKoris("staging") { publisher ->
 发布在一个事务里比较当前版本、检查新 ID 未占用并写入内容与指针。首次发布 expected 为 null，后续指定当前版本。版本内容为完整文件组，回滚创建新 ID。写超时结果未知，禁止自动重放。读端复用 ExternalConfigSource 和 ConfigRef。将下面的绑定放入现有 Neton 启动配置中，reader 由一个覆盖应用生命周期的 withKoris 作用域提供，读取和订阅共用连接。
 
 ```kotlin
+val config = reader.config("orders")
+val source = object : ExternalConfigSource {
+    override suspend fun currentRelease() = config.currentRelease()
+    override suspend fun readRelease(release: String) = config.readRelease(release)
+}
 externalConfig(
-    ConfigSourcePolicy(reader.config("orders"), changes = reader.changes("orders")),
+    ConfigSourcePolicy(source, changes = reader.changes("orders")),
     hotFiles = setOf("orders.conf"), pollMillis = 60_000, retryMillis = 500,
 ) { candidate ->
     val limit = candidate.module("orders")["limit"] as Number
@@ -180,9 +187,9 @@ Watch 从快照 R 后的 R+1 读取变更。收到刷新提示或压缩通知后
 
 ### Koris 的交付边界
 
-Koris 独立维护 Rust 服务、存储、节点复制和 msgtrans 客户端协议。Neton 通过 `neton-koris` 同时提供发现与动态配置，沿用现有的 `ServiceAddressSource`、`ExternalConfigSource` 和 `ConfigRef`。业务模块无需引入 Rust 依赖，默认应用不启动控制面。
+Koris 独立维护 Rust 服务、存储、节点复制和 msgtrans 客户端协议。应用通过 `koris-kotlin` 同时提供发现与动态配置，沿用现有的 `ServiceAddressSource`、`ExternalConfigSource` 和 `ConfigRef`。业务模块无需引入 Rust 依赖，默认应用不启动控制面。
 
-开发阶段保留原仓库，互通 CI 固定服务端提交。应用改用 `neton.koris`、`withKoris` 和 `withKorisTls`。服务端二进制为 `koris`，新默认目录为 `default.koris`。只存在旧默认目录时自动沿用。已有部署推荐显式指定原数据目录和 existing 模式，数据键、节点身份和 v1 协议保持不变。
+开发阶段保留原仓库，互通 CI 固定服务端提交。应用改用 `koris`、`withKoris` 和 `withKorisTls`。服务端二进制为 `koris`，新默认目录为 `default.koris`。只存在旧默认目录时自动沿用。已有部署推荐显式指定原数据目录和 existing 模式，数据键、节点身份和 v1 协议保持不变。
 
 ### RT-06 加密接入
 
@@ -200,7 +207,7 @@ withKorisTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
 
 ### RT-07、RT-08 验收证据与边界
 
-在 Neton 仓库运行 `tools/ci/koris-interop.py <koris> <test.kexe>`。脚本创建临时目录、证书及凭据，等待 readyz 后运行真实 Native 测试程序。验收要求同时出现以下标记。
+在 koris-kotlin 仓库运行 `tools/koris-interop.py <koris> <test.kexe>`。脚本创建临时目录、证书及凭据，等待 readyz 后运行真实 Native 测试程序。验收要求同时出现以下标记。
 
 | 标记 | 断言 |
 | --- | --- |
@@ -213,7 +220,7 @@ withKorisTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
 
 macOS ARM64 已实跑回环 TLS 和同机三节点。[改名前的 Linux x64 实连](https://github.com/netonframework/neton/actions/runs/51643671489) 使用非回环 IPv4 和固定服务端 68ba724，四项执行标记均通过。管理员在远程请求关闭鉴权时收到错误码 7。msgtrans 与节点 TLS 共用进程时显式选择 rustls 提供方，避免启用两个后端时节点握手失败。[Rust 回归](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 已通过。集群脚本显式选择新主，尚未验证客户端自动切主、跨主机网络分区、生产容量或多机 TLS。Linux ARM64 只有编译及 ABI 证据，Windows 等待 msgtrans 产物。
 
-候选包清单复用 ABI 目标定义，Koris 只要求根坐标及 macOS ARM64、Linux x64/ARM64 三个目标。完整仓库共 91 个坐标，其他模块继续校验 Windows 产物。
+Neton 候选包已移除 Koris 的四个坐标，保留 87 个坐标、346 个待签名文件。独立 SDK 自行验证三个 Native 目标。
 
 ### Koris 会话与订阅（K-01 至 K-04）
 
@@ -222,7 +229,7 @@ macOS ARM64 已实跑回环 TLS 和同机三节点。[改名前的 Linux x64 实
 ```kotlin
 val session = client.registerSession("orders", "worker-1", "10.0.0.7", graceSeconds = 15)
 val addresses = client.addresses("orders")
-val policy = ConfigSourcePolicy(client.config("orders"), changes = client.changes("orders"))
+val refresh = client.changes("orders") // 配合上面的 ExternalConfigSource 使用
 ```
 
 - **K-01** 服务端每隔约三分之一 TTL 发起反向探测，适配器自动应答。断线后保留 session，连接原进程并用同一令牌调用 `val renewed = client.resumeSession(session)`，以返回值替换旧句柄。凭据仅存内存，禁止记录。宽限范围 3 至 120 秒，最终以集群 TTL 为准。主节点进程丢失时，旧实例随租约过期，应用应在新主检查注册状态后重新注册。不会自动重放写请求。
@@ -247,18 +254,20 @@ check(current.leaseId == handle.leaseId)
 
 ### K-07 稳定性验证
 
-在 Neton 仓库运行以下命令，替换两个二进制路径。配置 KORIS_WORKERS 为 1 至 32，每个客户端使用独立命名空间，共享同一服务节点。
+在 koris-kotlin 仓库运行以下命令，替换两个二进制路径。配置 KORIS_WORKERS 为 1 至 32，每个客户端使用独立命名空间，共享同一服务节点。
 
 ```sh
-KORIS_WORKERS=8 python3 -Bu tools/ci/koris-interop.py /path/to/koris /path/to/test.kexe --soak 900
+KORIS_WORKERS=8 python3 -Bu tools/koris-interop.py /path/to/koris /path/to/test.kexe --soak 900
 ```
 
 每轮 100 次写入对应 100 次推送校验，完成 10 次订阅和取消，并在下一轮用原租约认领，拒绝旧凭据。结束时撤销并检查实例摘除。脚本每 15 秒记录服务端 RSS。持续写入会增加 MVCC 历史，需结合压缩周期和文件描述符走势解释内存变化。该负载包含主动等待，不用于计算最大吞吐。
 
-### 客户端与框架适配边界（提案）
+### 客户端与框架适配边界
 
-当前 neton-koris 直接依赖 neton-core 与 neton-http，同时持有 msgtrans 会话。客户端拆分时优先让独立 Kotlin/Native 应用可以只依赖 `koris-kotlin`。SDK 负责连接、TLS、请求分发、KV、事务、租约与 Watch，公开类型不引用 Neton 应用框架。Koris 自己管理可迁移租约的元数据前缀。应用的服务键约定、配置文件布局和有效版本策略留在调用方。
+删除 `neton-koris`。独立 SDK 管理连接、TLS、KV、CAS、租约与 Watch。应用组合上面的两个接口，继续由 Neton 验证配置并保留最后有效值。SDK 不感知 ConfigRef。默认构建无需 Koris。SDK 的 checkSdkDependencies 检查传递依赖，禁止引入 Neton 框架模块。
 
-框架保留 `ServiceAddressSource.resolve()`、`ExternalConfigSource.currentRelease()`、`readRelease(release)` 与刷新信号。先用普通 Kotlin 函数、方法引用或扩展函数连接 SDK。目标是停止独立发布 neton-koris。msgtrans 由 koris-kotlin 内部管理，应用按需引入 SDK。提供可运行示例和迁移期兼容入口。完成独立 SDK 和应用等价验收后再退役旧包。不能把 msgtrans 或每种后端 SDK 加进默认依赖图。
+SDK 明文和 TLS 共用固定数据前缀 `/koris/v1/data/{namespace}`。应用仅指定命名空间。
+
+应用验收位于 `tests/typed/koris/check.py`，通过组合构建使用 SDK。验证支付策略拒绝坏版本、接收后续版本、拒绝过期写入，发现红包和转账查询服务，验证事务回滚、事件重放与撤销后摘除。SDK 的 Linux 互通工作流固定 Koris 服务端版本。应用 CI 固定检出 `privchat/koris-kotlin` 完整提交，和默认支付用例分别运行。
 
 Consul 已复用 neton-http 的 HTTP 客户端与 B5 行为测试，暂不另拆。etcd 先验证真实需求、Native 客户端、权限和 Watch 恢复语义，暂不预建模块。禁止按厂商复制配置缓存、健康策略和重试机制。验收须同时验证纯 SDK 应用、未启用控制面的默认依赖图，以及存量 Neton 接入的源码迁移和行为等价。
