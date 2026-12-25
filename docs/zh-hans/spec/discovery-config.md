@@ -229,3 +229,36 @@ val policy = ConfigSourcePolicy(client.config("orders"), changes = client.change
 - **K-02** `changes` 只发刷新提示，默认窗口 25 ms。快照与订阅之间的写入从 R+1 补齐。协议层零窗口逐批保序，一个批次可含多个事件。压缩、积压溢出或断线后重新读取快照并订阅。每连接最多 16 个订阅，取消收集会主动取消服务端任务。
 - **K-03** 请求响应、单向推送和反向探测复用 msgtrans，按连接及订阅编号隔离。服务端发送限时 2 秒。单帧上限 1 MiB 按编码后大小计算。配置文件组仍应保持小型，独立的历史消费流应使用有界队列。
 - **K-04** `korisctl` 可查询状态、成员、租约、TTL 和键。远程访问需指定 SPKI 固定值。管理端口默认关闭，仅在已启用鉴权时用 `--admin-addr 127.0.0.1:2382` 开启。GET 请求携带 root Bearer 令牌，只读路径为 `/v1/status`、`/v1/members`、`/v1/leases`。监控探针继续走独立端口。
+
+### K-06 跨节点移交
+
+原节点内短暂断线使用 `registerSession`，需要跨节点恢复时显式选择 `registerPortableSession`。两者都返回 `KorisSession`，应用只需保留最新的内存句柄。
+
+```kotlin
+val handle = original.registerPortableSession("orders", "worker-1", "10.0.0.7", graceSeconds = 30)
+// 切换至同一集群的新主，沿用命名空间和令牌
+val current = successor.resumeSession(handle)
+check(current.leaseId == handle.leaseId)
+```
+
+移交允许旧连接仍在线。并发认领时只有一次条件写入成功，其余持有者丢弃旧句柄。成功后重建订阅，禁止旧端调用 revoke。控制面写操作应发往当前主节点，调用方负责选址。过期或结果未知时先核对实例与 TTL。
+
+可迁移模式增加一个随租约过期的键 `/koris/v1/sessions/{namespace}/{ID}`，每次续期多一次权威读取。只给受信任的注册者授予该前缀的读写权。它不提供业务写入互斥，旧连接在下一次探测前可能仍在运行。普通模式没有此开销。三节点实连脚本强杀原主并在新主竞逐同一凭据，成功标记为 KORIS_TRANSFER_OK。
+
+### K-07 稳定性验证
+
+在 Neton 仓库运行以下命令，替换两个二进制路径。配置 KORIS_WORKERS 为 1 至 32，每个客户端使用独立命名空间，共享同一服务节点。
+
+```sh
+KORIS_WORKERS=8 python3 -Bu tools/ci/koris-interop.py /path/to/koris /path/to/test.kexe --soak 900
+```
+
+每轮 100 次写入对应 100 次推送校验，完成 10 次订阅和取消，并在下一轮用原租约认领，拒绝旧凭据。结束时撤销并检查实例摘除。脚本每 15 秒记录服务端 RSS。持续写入会增加 MVCC 历史，需结合压缩周期和文件描述符走势解释内存变化。该负载包含主动等待，不用于计算最大吞吐。
+
+### 客户端与框架适配边界（提案）
+
+当前 neton-koris 直接依赖 neton-core 与 neton-http，同时持有 msgtrans 会话。客户端拆分时优先让独立 Kotlin/Native 应用可以只依赖 `koris-kotlin`。SDK 负责连接、TLS、请求分发、KV、事务、租约与 Watch，公开类型不引用 Neton 应用框架。Koris 自己管理可迁移租约的元数据前缀。应用的服务键约定、配置文件布局和有效版本策略留在调用方。
+
+框架保留 `ServiceAddressSource.resolve()`、`ExternalConfigSource.currentRelease()`、`readRelease(release)` 与刷新信号。先用普通 Kotlin 函数、方法引用或扩展函数连接 SDK。目标是停止独立发布 neton-koris。msgtrans 由 koris-kotlin 内部管理，应用按需引入 SDK。提供可运行示例和迁移期兼容入口。完成独立 SDK 和应用等价验收后再退役旧包。不能把 msgtrans 或每种后端 SDK 加进默认依赖图。
+
+Consul 已复用 neton-http 的 HTTP 客户端与 B5 行为测试，暂不另拆。etcd 先验证真实需求、Native 客户端、权限和 Watch 恢复语义，暂不预建模块。禁止按厂商复制配置缓存、健康策略和重试机制。验收须同时验证纯 SDK 应用、未启用控制面的默认依赖图，以及存量 Neton 接入的源码迁移和行为等价。
