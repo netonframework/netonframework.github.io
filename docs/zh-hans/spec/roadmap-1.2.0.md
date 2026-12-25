@@ -1459,6 +1459,11 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 - [x] K-07 Linux Memcheck 对比。仅写与 Watch 四种负载的 possibly lost 从 [2,180 B / 8 块](https://github.com/privchat/koris-kotlin/actions/runs/51776531007) 降为 [0](https://github.com/privchat/koris-kotlin/actions/runs/51777889152)，确定与间接丢失均为 0。
 - [x] K-07 统一 Rust 包与模块边界、显式周期压缩策略和缓存联合预算。[服务端](https://github.com/privchat/Koris/commit/2845f07) 与 [独立 SDK](https://github.com/privchat/koris-kotlin/commit/881d710) 已固定版本。
 - [x] K-07 [Linux Release 51804468542](https://github.com/privchat/koris-kotlin/actions/runs/51804468542)（Koris 2845f07，SDK 881d710）共 147.2 万次写入，分两轮、各静置 90 秒。历史组每个负载 16 万次，Watch 第二次静置 RSS 不压缩 243.8 MiB，保留 1000 revision 为 54.4 MiB。缓存组每个负载 9.6 万次，压缩后默认 59.6 MiB，40 MiB 联合预算下 50.7 MiB。两次静置 FD 均为 19，活跃 Watch 均为 0。四组 Memcheck 丢失和错误均为 0。仍需按生产速率、键基数与离线窗口验证长期平台值。
+- [x] K-07C 过期游标触发快照重订阅并读到下一次配置，连续 40 次提前结束订阅。[Linux Native 契约](https://github.com/privchat/koris-kotlin/actions/runs/51816320418)
+- [x] K-07A 八轮矩阵完成。[对照 fcc4c0d](https://github.com/privchat/koris-kotlin/actions/runs/51815086038) 和 [修复 38e8883](https://github.com/privchat/koris-kotlin/actions/runs/51816320429) 共 332.8 万次写入，长期平台值待验。
+- [x] K-07B 热键历史容量回归，65,536 个版本压至 16 后数组容量为 16。页缓存、WAL 单变量对照已完成。
+- [ ] K-07B 继续按分配调用栈与 Raft 快照周期归因。压缩 Watch 组末轮静置堆仍高于首轮，需区分分配器波动和长寿命对象。
+- [x] K-07D 静置 Watch 清零，FD 19～20，独占实例无残留租约，旧会话过期，四类 Memcheck 通过。
 - [ ] K-07 生产容量边界仍待验。按部署的峰值 revision 速率和最长回放要求设置保留窗口，长周期复核压缩后堆、FD、Watch 与重同步次数。
 - [x] 独立 koris-kotlin 已在本地完成拆分。移除 neton-koris，保留通用发现与配置接口。macOS ARM64 通过 SDK 依赖检查、TLS、三节点切主及应用支付验收。Linux x64 和 ARM64 编译通过。
 - [x] 独立 SDK [Linux 互通](https://github.com/privchat/koris-kotlin/actions/runs/51762691497) 和应用 [支付专项](https://github.com/neton-application/neton-application/actions/runs/51762756938) 通过。

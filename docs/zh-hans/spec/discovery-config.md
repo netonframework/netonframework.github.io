@@ -254,6 +254,21 @@ check(current.leaseId == handle.leaseId)
 
 ### K-07 稳定性验证
 
+#### Rust 与 Kotlin/Native 客户端边界
+
+独立 Rust 工程直接依赖 [koris-client](https://github.com/privchat/koris-client/tree/38b352b)，仅编解码时依赖 [koris-protocol](https://github.com/privchat/koris-protocol/tree/3a15bc2)。Koris 包重导出同一份代码，仍使用 `koris::client` 和 `koris::protocol`。Rust 客户端提供请求响应、二进制 KV、固定公钥和结构化错误。Kotlin/Native 的 Flow、会话恢复与配置发布由独立的 [koris-kotlin](https://github.com/privchat/koris-kotlin/tree/7e192e8) 验收。
+
+#### K-07A～D 验收方法
+
+- A 每个单节点进程连续运行八轮，8 个客户端固定键空间，每轮结束静置 60 秒。区分负载峰值、静置值和最后一次诊断 trim 后的值。
+- B 以默认缓存为基准，分别关闭 WAL 缓存、设置 2 或 8 MiB 页缓存、设置 40 MiB 联合预算。索引字节指标统计逻辑长度，另用热键测试检查压缩后真实数组容量。
+- C 用已压缩的游标订阅配置，收到取消后重取快照，从新 revision + 1 继续，验证下一次发布可见。Watch 提示可合并，按最新配置判断一致性。服务端滞后取消计数不等于客户端重订阅次数。
+- D 每轮活跃 Watch 归零，FD 不高于启动值加 2，独占实例租约列表为空。另验旧会话无法认领、断线宽限期、提前取消和连接复用。生产共享节点不要求全局租约为零。
+
+[对照 fcc4c0d](https://github.com/privchat/koris-kotlin/actions/runs/51815086038) 和 [修复 38e8883](https://github.com/privchat/koris-kotlin/actions/runs/51816320429) 各跑 8 轮 Linux Release，每版历史组 80 万次、缓存组 86.4 万次写入。两版 240 次静置检查均为 0 活跃 Watch，FD 19～20。短程 Memcheck 各四组未报丢失。修复版 16 万次 Watch 写入后，关闭周期压缩与保留 1000 revision 的静置 RSS 分别为 281.0 和 51.4 MiB。该差异来自同版不同策略。容量用例证明单热键压缩后只保留 16 个槽位。压缩组跨轮堆增长仍待归因，不能据此保证生产内存上限。
+
+#### 历史记录
+
 [Linux Release 51804468542](https://github.com/privchat/koris-kotlin/actions/runs/51804468542)（Koris 2845f07，SDK 881d710）共 147.2 万次写入，分两轮、各静置 90 秒。历史组每个负载 16 万次，Watch 第二次静置 RSS 不压缩 243.8 MiB，保留 1000 revision 为 54.4 MiB。缓存组每个负载 9.6 万次，压缩后默认 59.6 MiB，40 MiB 联合预算下 50.7 MiB。两次静置 FD 均为 19，活跃 Watch 均为 0。四组 Memcheck 丢失和错误均为 0。仍需按生产速率、键基数与离线窗口验证长期平台值。
 
 [Koris 2845f07](https://github.com/privchat/Koris/commit/2845f07) 统一使用 Cargo 包 `koris`。Rust 服务端和客户端分别为 `koris::server`、`koris::client`。关闭默认 feature 后仅保留 `koris::protocol`，启用 client 即可用现有连接发送请求。协议模块定义 v1 命令、响应、错误、1 MiB 上限及请求、Watch 推送、会话探测编号。Kotlin/Native 保持独立 SDK，通过互操作测试验证线协议。Neton 核心不依赖 Rust crate。
