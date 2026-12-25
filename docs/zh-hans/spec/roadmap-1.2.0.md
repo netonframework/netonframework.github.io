@@ -1438,7 +1438,7 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 移除旧发行工具后，macOS ARM64 Rust 工作区 75 个测试程序共 570 项通过、0 失败、2 项默认忽略，文档测试通过。Neton 16 个 Native 模块和 KSP 共 1,144 项通过。
 
 - [x] Koris 更名。服务端、Native 模块、ABI 清单和互通脚本统一命名，保留原数据目录兼容。
-- [ ] 完成精简和调试后，再向 `git@github.com:privchat/Koris.git` 提交无父提交的精简快照，保留许可和来源说明。
+- [x] K-05 已在 [privchat/Koris](https://github.com/privchat/Koris/commit/ec2fe54b3492e9a446297ca598dc16039e3d889a) 创建独立源码快照，保留许可和来源说明。
 
 ## Koris 会话与管理验收
 
@@ -1456,4 +1456,4 @@ CFG-04 再覆盖一次**当前重试确实存在**的情形：C 已生效后，�
 - [x] K-07 首轮 macOS ARM64 Debug 长稳功能验收。单客户端 30 分钟 13,600 次写入与提示校验，8 客户端 15 分钟 42,400 次。前两轮使用迁移前的实验键前缀。改用 Koris 自有前缀后重跑三节点及 8 客户端 10 分钟，33,600 次通过。三轮均验证取消、旧凭据拒绝和撤销后摘除。
 - [ ] K-07 资源结论待验。单客户端 58 次描述符采样中服务端 19～21，客户端 7。三轮服务端 RSS 首末采样分别为 35,264→63,808、38,688→102,512 和 39,360→93,120 KiB。尚未证明内存稳定。下一轮在 Linux Release 比较空闲、等量写入、启用压缩与反复订阅，记录堆、历史版本、RSS 和回收趋势。
 - [x] 独立 koris-kotlin 已在本地完成拆分。移除 neton-koris，保留通用发现与配置接口。macOS ARM64 通过 SDK 依赖检查、TLS、三节点切主及应用支付验收。Linux x64 和 ARM64 编译通过。
-- [ ] 验证 privchat/koris-kotlin 的 Linux 互通与应用 CI 固定提交的支付专项。
+- [x] 独立 SDK [Linux 互通](https://github.com/privchat/koris-kotlin/actions/runs/51762691497) 和应用 [支付专项](https://github.com/neton-application/neton-application/actions/runs/51762756938) 通过。

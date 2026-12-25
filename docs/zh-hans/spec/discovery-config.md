@@ -189,7 +189,7 @@ Watch 从快照 R 后的 R+1 读取变更。收到刷新提示或压缩通知后
 
 Koris 独立维护 Rust 服务、存储、节点复制和 msgtrans 客户端协议。应用通过 `koris-kotlin` 同时提供发现与动态配置，沿用现有的 `ServiceAddressSource`、`ExternalConfigSource` 和 `ConfigRef`。业务模块无需引入 Rust 依赖，默认应用不启动控制面。
 
-开发阶段保留原仓库，互通 CI 固定服务端提交。应用改用 `koris`、`withKoris` 和 `withKorisTls`。服务端二进制为 `koris`，新默认目录为 `default.koris`。只存在旧默认目录时自动沿用。已有部署推荐显式指定原数据目录和 existing 模式，数据键、节点身份和 v1 协议保持不变。
+服务端仓库为 [privchat/Koris](https://github.com/privchat/Koris)，默认目录为 `default.koris`。使用 `--data-dir` 显式指定其他目录。SDK 和应用 CI 固定服务端完整提交。
 
 ### RT-06 加密接入
 
