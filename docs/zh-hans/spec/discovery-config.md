@@ -164,11 +164,11 @@ withKoris("staging") { publisher ->
 }
 ```
 
-发布在一个事务里比较当前版本、检查新 ID 未占用并写入内容与指针。首次发布 expected 为 null，后续指定当前版本。版本内容为完整文件组，回滚创建新 ID。写超时结果未知，禁止自动重放。读端复用 ExternalConfigSource 和 ConfigRef。将下面的绑定放入现有 Neton 启动配置中，reader 和 watcher 由两个覆盖应用生命周期的 withKoris 作用域提供。
+发布在一个事务里比较当前版本、检查新 ID 未占用并写入内容与指针。首次发布 expected 为 null，后续指定当前版本。版本内容为完整文件组，回滚创建新 ID。写超时结果未知，禁止自动重放。读端复用 ExternalConfigSource 和 ConfigRef。将下面的绑定放入现有 Neton 启动配置中，reader 由一个覆盖应用生命周期的 withKoris 作用域提供，读取和订阅共用连接。
 
 ```kotlin
 externalConfig(
-    ConfigSourcePolicy(reader.config("orders"), changes = watcher.changes("orders")),
+    ConfigSourcePolicy(reader.config("orders"), changes = reader.changes("orders")),
     hotFiles = setOf("orders.conf"), pollMillis = 60_000, retryMillis = 500,
 ) { candidate ->
     val limit = candidate.module("orders")["limit"] as Number
@@ -176,7 +176,7 @@ externalConfig(
 }
 ```
 
-Watch 从快照 R 后的 R+1 读取变更。等待超时保留游标，收到变更或压缩通知重取快照。通知只触发重新校验，不能作为可靠事件消费。轮询负责兜底。错误版本保留最后有效值。动态配置校验与启动静态项沿用 B5，禁止在配置文档里存放令牌。
+Watch 从快照 R 后的 R+1 读取变更。收到刷新提示或压缩通知后重取快照。通知只触发重新校验，不能作为可靠事件消费。轮询负责兜底。错误版本保留最后有效值。动态配置校验与启动静态项沿用 B5，禁止在配置文档里存放令牌。
 
 ### Koris 的交付边界
 
@@ -204,6 +204,8 @@ withKorisTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
 
 | 标记 | 断言 |
 | --- | --- |
+| KORIS_SESSION_PUSH_OK | 会话保活、断线认领、重复与过期认领拒绝、完整回放和合并提示 |
+| KORIS_ADMIN_OK | CLI 证书固定、登录、只读查询与管理端口鉴权 |
 | KORIS_LIVE_OK | 配置与服务发现、CAS、Watch 和租约通过，SIGTERM 后存储干净关闭 |
 | KORIS_RESTART_OK | 原目录重启后数据可读，启用鉴权后拒绝未授权读取 |
 | KORIS_TLS_OK | 错误信任根被拒绝，正确证书下获取令牌并完成 v3 到 v4 更新 |
@@ -212,3 +214,18 @@ withKorisTls("prod", "config.internal", 2379, trustRootsPem, token) { client ->
 macOS ARM64 已实跑回环 TLS 和同机三节点。[改名前的 Linux x64 实连](https://github.com/netonframework/neton/actions/runs/51643671489) 使用非回环 IPv4 和固定服务端 68ba724，四项执行标记均通过。管理员在远程请求关闭鉴权时收到错误码 7。msgtrans 与节点 TLS 共用进程时显式选择 rustls 提供方，避免启用两个后端时节点握手失败。[Rust 回归](https://github.com/zoujiaqing/retcd/actions/runs/51643359160) 已通过。集群脚本显式选择新主，尚未验证客户端自动切主、跨主机网络分区、生产容量或多机 TLS。Linux ARM64 只有编译及 ABI 证据，Windows 等待 msgtrans 产物。
 
 候选包清单复用 ABI 目标定义，Koris 只要求根坐标及 macOS ARM64、Linux x64/ARM64 三个目标。完整仓库共 91 个坐标，其他模块继续校验 Windows 产物。
+
+### Koris 会话与订阅（K-01 至 K-04）
+
+需要跨短暂断线保留实例时，在长期运行的 `withKorisTls` 作用域内选择会话注册。每个连接最多绑定一个租约。原有 `withRegistration` 继续负责显式续期和作用域退出时撤销，适合不需要认领的服务。
+
+```kotlin
+val session = client.registerSession("orders", "worker-1", "10.0.0.7", graceSeconds = 15)
+val addresses = client.addresses("orders")
+val policy = ConfigSourcePolicy(client.config("orders"), changes = client.changes("orders"))
+```
+
+- **K-01** 服务端每隔约三分之一 TTL 发起反向探测，适配器自动应答。断线后保留 session，连接原进程并用同一令牌调用 `val renewed = client.resumeSession(session)`，以返回值替换旧句柄。凭据仅存内存，禁止记录。宽限范围 3 至 120 秒，最终以集群 TTL 为准。主节点进程丢失时，旧实例随租约过期，应用应在新主检查注册状态后重新注册。不会自动重放写请求。
+- **K-02** `changes` 只发刷新提示，默认窗口 25 ms。快照与订阅之间的写入从 R+1 补齐。协议层零窗口逐批保序，一个批次可含多个事件。压缩、积压溢出或断线后重新读取快照并订阅。每连接最多 16 个订阅，取消收集会主动取消服务端任务。
+- **K-03** 请求响应、单向推送和反向探测复用 msgtrans，按连接及订阅编号隔离。服务端发送限时 2 秒。单帧上限 1 MiB 按编码后大小计算。配置文件组仍应保持小型，独立的历史消费流应使用有界队列。
+- **K-04** `korisctl` 可查询状态、成员、租约、TTL 和键。远程访问需指定 SPKI 固定值。管理端口默认关闭，仅在已启用鉴权时用 `--admin-addr 127.0.0.1:2382` 开启。GET 请求携带 root Bearer 令牌，只读路径为 `/v1/status`、`/v1/members`、`/v1/leases`。监控探针继续走独立端口。
