@@ -254,6 +254,13 @@ check(current.leaseId == handle.leaseId)
 
 ### K-07 稳定性验证
 
+[Linux Release 51804468542](https://github.com/privchat/koris-kotlin/actions/runs/51804468542)（Koris 2845f07，SDK 881d710）共 147.2 万次写入，分两轮、各静置 90 秒。历史组每个负载 16 万次，Watch 第二次静置 RSS 不压缩 243.8 MiB，保留 1000 revision 为 54.4 MiB。缓存组每个负载 9.6 万次，压缩后默认 59.6 MiB，40 MiB 联合预算下 50.7 MiB。两次静置 FD 均为 19，活跃 Watch 均为 0。四组 Memcheck 丢失和错误均为 0。仍需按生产速率、键基数与离线窗口验证长期平台值。
+
+[Koris 2845f07](https://github.com/privchat/Koris/commit/2845f07) 统一使用 Cargo 包 `koris`。Rust 服务端和客户端分别为 `koris::server`、`koris::client`。关闭默认 feature 后仅保留 `koris::protocol`，启用 client 即可用现有连接发送请求。协议模块定义 v1 命令、响应、错误、1 MiB 上限及请求、Watch 推送、会话探测编号。Kotlin/Native 保持独立 SDK，通过互操作测试验证线协议。Neton 核心不依赖 Rust crate。
+
+周期压缩默认关闭，指定正数 expected-nodes 且省略窗口时按 max(10000, 100 × 节点数) 推导。显式 0 关闭周期任务，磁盘紧急回收仍独立运行。开启后默认每 15 秒由 leader 检查。按峰值 revision 速率与最长离线需求确定窗口，过期游标重拉快照。不要直接套用测试的 1000 个 revision。
+联合缓存预算 `--cache-budget-bytes` 与三项独立配置互斥，页缓存、值缓存、WAL 按 3:1:1 分配。测试用 40 MiB 对应 24、8、8 MiB。历史索引、网络和分配器另计，比较静置后 RSS 和堆时须分开记录。
+
 在 koris-kotlin 仓库运行以下命令，替换两个二进制路径。配置 KORIS_WORKERS 为 1 至 32，每个客户端使用独立命名空间，共享同一服务节点。
 
 ```sh
