@@ -267,6 +267,14 @@ check(current.leaseId == handle.leaseId)
 
 [对照 fcc4c0d](https://github.com/privchat/koris-kotlin/actions/runs/51815086038) 和 [修复 38e8883](https://github.com/privchat/koris-kotlin/actions/runs/51816320429) 各跑 8 轮 Linux Release，每版历史组 80 万次、缓存组 86.4 万次写入。两版 240 次静置检查均为 0 活跃 Watch，FD 19～20。短程 Memcheck 各四组未报丢失。修复版 16 万次 Watch 写入后，关闭周期压缩与保留 1000 revision 的静置 RSS 分别为 281.0 和 51.4 MiB。该差异来自同版不同策略。容量用例证明单热键压缩后只保留 16 个槽位。压缩组跨轮堆增长仍待归因，不能据此保证生产内存上限。
 
+#### K-07B 周期观测
+
+Koris 从已完成的 Raft 快照读取 `koris_raft_snapshot_index`。OpenRaft 逻辑清理后 `koris_raft_purged_index` 推进，检查点满足条件且 WAL 清理标记落盘后 `koris_wal_synced_purge_index` 才推进。后者仅统计本进程，不能用来判断磁盘段文件已全部删除。与 MVCC 压缩水位按采样时间对照，不能把日志索引当成配置版本。
+
+[常规长稳](https://github.com/privchat/koris-kotlin/actions/runs/51834599915)用于观察实际 RSS；[诊断构建](https://github.com/privchat/koris-kotlin/actions/runs/51834827259)单独统计存活 Rust 请求字节与分配调用栈，不用于生产容量估算。详细口径见 [Koris SDK 验收规范](https://github.com/privchat/koris-kotlin/blob/main/SPEC.md)。
+
+[736fc10](https://github.com/privchat/Koris/commit/736fc10) 修复单节点 LeaderFlush 已完成时间戳随提交次数增长的问题。单节点不发送 Replicate，追加日志时也必须按完成序号回收，保留未刷盘项，队列上限 16。[常规 Release](https://github.com/privchat/koris-kotlin/actions/runs/51841097562) 与 [分配栈诊断](https://github.com/privchat/koris-kotlin/actions/runs/51841097423) 均通过。六组末轮 OpenRaft 大块存活分配均从 6814 降至 670 KiB。保留 1000 revision 的 Watch 组末轮 glibc 在用堆从 13217 降至 7314 KiB，RSS 从 47760 变为 50620 KiB。已验证队列有界，未承诺进程 RSS 上限。
+
 #### 历史记录
 
 [Linux Release 51804468542](https://github.com/privchat/koris-kotlin/actions/runs/51804468542)（Koris 2845f07，SDK 881d710）共 147.2 万次写入，分两轮、各静置 90 秒。历史组每个负载 16 万次，Watch 第二次静置 RSS 不压缩 243.8 MiB，保留 1000 revision 为 54.4 MiB。缓存组每个负载 9.6 万次，压缩后默认 59.6 MiB，40 MiB 联合预算下 50.7 MiB。两次静置 FD 均为 19，活跃 Watch 均为 0。四组 Memcheck 丢失和错误均为 0。仍需按生产速率、键基数与离线窗口验证长期平台值。
